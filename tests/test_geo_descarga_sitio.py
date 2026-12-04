@@ -78,3 +78,21 @@ def test_construir_sitio(crudo, inegi, tmp_path, carpeta_inegi):
     csv = (destino / "datos" / "sequia_municipal.csv").read_text(encoding="utf-8").splitlines()
     assert csv[0].startswith("cvegeo,municipio,entidad,2013-01-31")
     assert csv[1].endswith(",D0,D1")
+
+
+def test_feed_atom(crudo, inegi, tmp_path, carpeta_inegi):
+    import xml.etree.ElementTree as ET
+    from alerta_agua import feed
+
+    monitor = validar(crudo)
+    municipios = sitio._municipios(monitor, inegi)
+    ultima = feed.entrada(monitor, municipios, len(monitor.fechas) - 1)
+    # 01001 pasa de D0 a D1: entra a sequía. 02002 sigue en sequía (D1 -> D3).
+    assert ultima["parrafos"][1].startswith("Entraron a sequía 1:")
+    assert "Salieron" not in " ".join(ultima["parrafos"])
+
+    raiz = ET.fromstring(feed.atom(monitor, municipios, n=5))
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    entradas = raiz.findall("a:entry", ns)
+    assert len(entradas) == 5
+    assert entradas[0].find("a:id", ns).text.endswith("reporte/2014-12-31")

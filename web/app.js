@@ -24,10 +24,11 @@ function leerColores() {
   color = {
     cat: [0, 1, 2, 3, 4, 5].map((i) => v(`--cat-${i}`)),
     prob: [0, 1, 2, 3, 4].map((i) => v(`--prob-${i}`)),
+    cambio: [0, 1, 2, 3, 4].map((i) => v(`--cambio-${i}`)),
     sinDato: v("--sin-dato"),
     superficie: v("--superficie"),
-    texto: v("--texto"),
-    reticula: v("--reticula"),
+    texto: v("--tinta"),
+    reticula: v("--linea"),
     eje: v("--eje"),
   };
 }
@@ -75,7 +76,7 @@ const porId = new Map(mun.municipios.map((m) => [m.id, m]));
 const publicados = pron.horizontes.filter((h) => h.publicado);
 const estado = { t: ULTIMO, capa: "observado", seleccionado: null, animacion: null };
 
-const etiquetaCat = (c) => (c === 0 ? "Sin sequía" : `${CATS[c]} · ${NOMBRES[c]}`);
+const etiquetaCat = (c) => (c === 0 ? "Sin sequía" : `${NOMBRES[c]} (${CATS[c]})`);
 const categoriaEn = (m, t) => (m.h[t] === "-" ? null : Number(m.h[t]));
 const horizonte = () => publicados.find((h) => `h${h.horizonte}` === estado.capa);
 function probSequia(m, h) {
@@ -84,37 +85,62 @@ function probSequia(m, h) {
 }
 const binProb = (p) => Math.min(4, Math.floor(p * 5));
 
-// ---------- Encabezado y KPIs ----------
+// ---------- Titular y resumen ----------
+// El titular es el hallazgo del último reporte; las cifras van en prosa, no en tarjetas.
+const fechaLarga = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 function pintarEncabezado() {
   const n = res.nacional;
   const c = res.cambios;
-  const generado = new Date(res.generado_utc).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
-  $("sello").textContent = `Reporte del SMN al ${fecha(res.ultima_fecha)}`;
-  if (res.atrasado) {
-    $("sello").classList.add("atrasado");
-    $("sello").textContent += `. El SMN no ha publicado un reporte nuevo en ${numero.format(res.dias_desde_reporte)} días; las cifras pueden no reflejar la situación actual.`;
-  }
-  $("meta").textContent = `Datos procesados el ${generado}.`;
-  $("kpi-pob").textContent = personas(n.poblacion_sequia);
-  $("kpi-pob-nota").textContent = `${porcentaje((100 * n.poblacion_sequia) / n.poblacion)} de la población (D1–D4)`;
-  $("kpi-mun").textContent = numero.format(n.municipios_sequia);
-  $("kpi-mun-nota").textContent = `de ${numero.format(n.municipios)} municipios`;
-  $("kpi-sev").textContent = personas(n.poblacion_severa);
-  $("kpi-sev-nota").textContent = `${numero.format(n.municipios_severa)} municipios`;
+  const pob = personas(n.poblacion_sequia);
+  $("titular").textContent = `${pob}${n.poblacion_sequia >= 1e6 ? " de" : ""} personas viven en municipios con sequía`;
+  let texto =
+    `Así lo dice el reporte del Servicio Meteorológico Nacional al ${fechaLarga.format(new Date(aTiempo(res.ultima_fecha)))}: ` +
+    `<strong>${numero.format(n.municipios_sequia)} de ${numero.format(n.municipios)} municipios</strong> están en sequía, ` +
+    `el ${porcentaje((100 * n.poblacion_sequia) / n.poblacion)} de la población. ` +
+    `En ${numero.format(n.municipios_severa)} es severa o peor, y ahí viven ${personas(n.poblacion_severa)}${n.poblacion_severa >= 1e6 ? " de" : ""} personas.`;
   if (c && c.fecha_anterior) {
-    $("kpi-cambio").textContent = `${numero.format(c.entraron_a_sequia)} entraron`;
-    $("kpi-cambio-nota").textContent =
-      `${numero.format(c.salieron_de_sequia)} salieron de sequía desde el ${fecha(c.fecha_anterior)}; ` +
-      `${numero.format(c.empeoraron)} empeoraron y ${numero.format(c.mejoraron)} mejoraron de categoría`;
+    texto += ` Desde el ${fecha(c.fecha_anterior)} entraron ${numero.format(c.entraron_a_sequia)} municipios y salieron ${numero.format(c.salieron_de_sequia)}.`;
   }
+  $("entrada").innerHTML = texto;
+  if (res.atrasado) {
+    $("aviso-atraso").hidden = false;
+    $("aviso-atraso").textContent = `El SMN lleva ${numero.format(res.dias_desde_reporte)} días sin publicar un reporte nuevo; la situación actual puede ser distinta.`;
+  }
+  const generado = new Date(res.generado_utc).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  $("meta").textContent = `Datos del SMN-CONAGUA e INEGI, procesados el ${generado}.`;
 }
 
 // ---------- Mapa ----------
 const mapa = L.map("mapa", { preferCanvas: true, zoomSnap: 0.25, minZoom: 4, maxZoom: 11 });
-mapa.attributionControl.setPrefix(false).addAttribution("Sequía: SMN-CONAGUA · Límites: INEGI");
+mapa.attributionControl.setPrefix(false).addAttribution("Sequía: SMN-CONAGUA. Límites: INEGI");
 const capasPorId = new Map();
 
+// Capa "cambio en un año": categoría en t contra la misma fecha del año anterior.
+const indicePorFecha = new Map(FECHAS.map((f, i) => [f, i]));
+function haceUnAnio(t) {
+  const f = FECHAS[t];
+  const anterior = `${Number(f.slice(0, 4)) - 1}${f.slice(4)}`;
+  if (indicePorFecha.has(anterior)) return indicePorFecha.get(anterior);
+  // 29 de febrero y fin de mes: la fecha válida más cercana antes de la marca de un año
+  let i = t;
+  while (i > 0 && FECHAS[i] > anterior) i--;
+  return FECHAS[i] <= anterior && aTiempo(anterior) - aTiempo(FECHAS[i]) < 20 * 864e5 ? i : null;
+}
+function cambioAnual(m, t) {
+  const t0 = haceUnAnio(t);
+  if (t0 === null) return null;
+  const a = categoriaEn(m, t0);
+  const b = categoriaEn(m, t);
+  return a === null || b === null ? null : { antes: a, ahora: b, t0 };
+}
+const pasoCambio = (d) => Math.max(-2, Math.min(2, d)) + 2; // 0 mejoró mucho … 4 empeoró mucho
+const capaConTiempo = () => estado.capa === "observado" || estado.capa === "cambio";
+
 function relleno(m) {
+  if (estado.capa === "cambio") {
+    const c = cambioAnual(m, estado.t);
+    return c === null ? color.sinDato : color.cambio[pasoCambio(c.ahora - c.antes)];
+  }
   if (estado.capa === "observado") {
     const c = categoriaEn(m, estado.t);
     return c === null ? color.sinDato : color.cat[c];
@@ -141,13 +167,19 @@ function contenidoTooltip(id) {
   if (estado.capa === "observado") {
     const c = categoriaEn(m, estado.t);
     linea = c === null ? "Sin dato válido" : `${muestra(color.cat[c])} ${etiquetaCat(c)}`;
-    linea += `<br><span style="color:var(--texto-2)">${fecha(FECHAS[estado.t])}</span>`;
+    linea += `<br><span style="color:var(--tinta-2)">${fecha(FECHAS[estado.t])}</span>`;
+  } else if (estado.capa === "cambio") {
+    const c = cambioAnual(m, estado.t);
+    linea =
+      c === null
+        ? "Sin dato para comparar"
+        : `${fecha(FECHAS[c.t0])}: ${muestra(color.cat[c.antes])} ${CATS[c.antes]}<br>${fecha(FECHAS[estado.t])}: ${muestra(color.cat[c.ahora])} ${CATS[c.ahora]}`;
   } else {
     const h = horizonte();
     const p = probSequia(m, h);
     linea = p === null ? "Sin pronóstico" : `Probabilidad de sequía al ${fecha(h.fecha_objetivo)}: <b>${Math.round(p * 100)}%</b>`;
   }
-  return `<strong>${escapar(m.n)}</strong><span style="color:var(--texto-2)">${escapar(m.e)}</span><br>${linea}`;
+  return `<strong>${escapar(m.n)}</strong><span style="color:var(--tinta-2)">${escapar(m.e)}</span><br>${linea}`;
 }
 
 const capa = L.geoJSON(geo, {
@@ -175,6 +207,11 @@ function pintarLeyenda() {
   let html;
   if (estado.capa === "observado") {
     html = [0, 1, 2, 3, 4, 5].map((c) => `<span>${muestra(color.cat[c])}${etiquetaCat(c)}</span>`).join("");
+  } else if (estado.capa === "cambio") {
+    const nombres = ["Mejoró 2 o más categorías", "Mejoró 1", "Igual", "Empeoró 1", "Empeoró 2 o más"];
+    html =
+      `<span><b>Contra el ${fecha(FECHAS[haceUnAnio(estado.t)] ?? FECHAS[0])}:</b></span>` +
+      nombres.map((n, i) => `<span>${muestra(color.cambio[i])}${n}</span>`).join("");
   } else {
     const rangos = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"];
     html =
@@ -197,9 +234,10 @@ for (const h of publicados) {
 function ponerCapa(id) {
   estado.capa = id;
   for (const x of $("capas").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x.dataset.capa === id));
-  $("tiempo").hidden = estado.capa !== "observado";
+  $("tiempo").hidden = !capaConTiempo();
   detener();
-  if (estado.capa !== "observado") ponerFecha(ULTIMO);
+  if (!capaConTiempo()) ponerFecha(ULTIMO);
+  if (estado.capa === "cambio" && haceUnAnio(estado.t) === null) ponerFecha(ULTIMO);
   capa.setStyle(estilo);
   pintarLeyenda();
   guardarVista();
@@ -214,8 +252,9 @@ function guardarVista() {
   const q = new URLSearchParams();
   if (estado.seleccionado) q.set("m", estado.seleccionado);
   if (estado.capa !== "observado") q.set("capa", estado.capa);
-  if (estado.capa === "observado" && estado.t !== ULTIMO) q.set("fecha", FECHAS[estado.t]);
-  const texto = q.toString();
+  if (capaConTiempo() && estado.t !== ULTIMO) q.set("fecha", FECHAS[estado.t]);
+  if (comparados.length) q.set("comparar", comparados.join(","));
+  const texto = q.toString().replaceAll("%2C", ","); // las comas se leen igual y el enlace queda legible
   history.replaceState(null, "", texto ? `#${texto}` : location.pathname + location.search);
 }
 $("copiar-enlace").addEventListener("click", async () => {
@@ -238,6 +277,7 @@ function ponerFecha(t) {
   deslizador.value = t;
   $("fecha-mapa").textContent = fecha(FECHAS[t]);
   capa.setStyle(estilo);
+  if (estado.capa === "cambio") pintarLeyenda();
 }
 function detener() {
   clearInterval(estado.animacion);
@@ -250,7 +290,7 @@ deslizador.addEventListener("input", () => ponerFecha(Number(deslizador.value)))
 deslizador.addEventListener("change", guardarVista);
 $("reproducir").addEventListener("click", () => {
   if (estado.animacion) return detener();
-  if (estado.t >= ULTIMO) ponerFecha(0);
+  if (estado.t >= ULTIMO) ponerFecha(estado.capa === "cambio" ? FECHAS.findIndex((_, t) => haceUnAnio(t) !== null) : 0);
   $("reproducir").innerHTML = icono("pausa");
   $("reproducir").setAttribute("aria-label", "Pausar");
   estado.animacion = setInterval(() => (estado.t >= ULTIMO ? detener() : ponerFecha(estado.t + 1)), 90);
@@ -288,6 +328,32 @@ function descargarHistoria(m) {
   enlace.download = `sequia_${m.id}_${m.n.normalize("NFD").replace(/[^\w]+/g, "_")}.csv`;
   enlace.click();
   URL.revokeObjectURL(enlace.href);
+}
+
+// Antes de 2014 hay un reporte al mes y después dos, así que contar reportes sobrepesaría
+// los años recientes: cada reporte vale los días hasta el siguiente.
+const DIAS = FECHAS.map((f, i) => (i < ULTIMO ? (aTiempo(FECHAS[i + 1]) - aTiempo(f)) / 864e5 : 15));
+function tiempoEnSequia(m) {
+  let total = 0;
+  let seco = 0;
+  let largo = { dias: 0, desde: -1, hasta: -1 };
+  let actual = { dias: 0, desde: -1 };
+  for (let t = 0; t <= ULTIMO; t++) {
+    const c = categoriaEn(m, t);
+    if (c !== null) total += DIAS[t];
+    if (c !== null && c >= UMBRAL) {
+      seco += DIAS[t];
+      if (actual.desde < 0) actual = { dias: 0, desde: t };
+      actual.dias += DIAS[t];
+      if (actual.dias > largo.dias) largo = { dias: actual.dias, desde: actual.desde, hasta: t };
+    } else actual = { dias: 0, desde: -1 };
+  }
+  return { fraccion: total ? seco / total : 0, largo };
+}
+function anios(dias) {
+  const meses = Math.max(1, Math.round(dias / 30.44));
+  if (meses < 24) return meses === 1 ? "1 mes" : `${meses} meses`;
+  return `${(dias / 365.25).toLocaleString("es-MX", { maximumFractionDigits: 1 })} años`;
 }
 
 function racha(m) {
@@ -335,8 +401,7 @@ function indiceEnX(px, ancho) {
 function pintarDetalle(m) {
   const c = categoriaEn(m, ULTIMO);
   const r = racha(m);
-  const validos = [...m.h].filter((x) => x !== "-");
-  const enSequia = validos.filter((x) => Number(x) >= UMBRAL).length;
+  const historia = tiempoEnSequia(m);
   let situacion;
   if (r > 0) {
     situacion = `En sequía desde el <strong>${fecha(FECHAS[ULTIMO - r + 1])}</strong> (${r} reportes seguidos).`;
@@ -360,25 +425,37 @@ function pintarDetalle(m) {
   const pob = m.p === null ? "sin población propia en el Censo 2020" : `${numero.format(m.p)} habitantes (Censo 2020)`;
 
   $("detalle").innerHTML = `
-    <h3 class="detalle-nombre">${escapar(m.n)}</h3>
-    <p class="detalle-sub">${escapar(m.e)} · Cuenca ${escapar(m.o)}<br>${pob}</p>
+    <h2 class="detalle-nombre">${escapar(m.n)}</h2>
+    <p class="detalle-sub">${escapar(m.e)}, cuenca ${escapar(m.o)}.<br>${pob}</p>
     <p class="insignia">${muestra(c === null ? color.sinDato : color.cat[c])}${c === null ? "Sin dato válido" : etiquetaCat(c)}</p>
     <p class="dato">${situacion}</p>
-    <p class="dato">En sequía en <strong>${porcentaje((100 * enSequia) / Math.max(1, validos.length), 0)}</strong> de los reportes desde 2003.</p>
+    <p class="dato">En sequía el <strong>${porcentaje(100 * historia.fraccion, 0)}</strong> del tiempo desde 2003${
+      historia.largo.dias ? `; la más larga duró ${anios(historia.largo.dias)} (${fecha(FECHAS[historia.largo.desde])} a ${fecha(FECHAS[historia.largo.hasta])})` : ""
+    }.</p>
     <p class="dato">${contextoEstacional(m)}</p>
     <h3>Historia, ${FECHAS[0].slice(0, 4)}–${FECHAS[ULTIMO].slice(0, 4)}</h3>
     <div id="franja"></div>
     ${pronosticos ? `<h3>Pronóstico</h3>${pronosticos}` : ""}
-    <button type="button" class="boton" id="descargar-municipio">Descargar su historia (CSV)</button>`;
+    <div class="detalle-acciones">
+      <button type="button" class="boton" id="descargar-municipio">Descargar su historia (CSV)</button>
+      <button type="button" class="boton" id="comparar-este">Comparar con otros</button>
+    </div>`;
   $("descargar-municipio").addEventListener("click", () => descargarHistoria(m));
-  const contenedor = $("franja");
+  $("comparar-este").addEventListener("click", () => {
+    agregarComparacion(m.id);
+    $("t-comparar").scrollIntoView({ behavior: sinMovimiento.matches ? "auto" : "smooth" });
+  });
+  montarFranja($("franja"), m);
+}
+
+function montarFranja(contenedor, m) {
   const ancho = Math.max(220, contenedor.clientWidth);
   contenedor.innerHTML = franja(m, ancho);
   const svg = contenedor.querySelector("svg");
   svg.addEventListener("mousemove", (e) => {
     const i = indiceEnX(e.offsetX, ancho);
     const ci = categoriaEn(m, i);
-    mostrarTip(`<strong>${fecha(FECHAS[i])}</strong>${ci === null ? "Sin dato" : `${muestra(color.cat[ci])} ${etiquetaCat(ci)}`}`, e.clientX, e.clientY);
+    mostrarTip(`<strong>${escapar(m.n)}, ${fecha(FECHAS[i])}</strong>${ci === null ? "Sin dato" : `${muestra(color.cat[ci])} ${etiquetaCat(ci)}`}`, e.clientX, e.clientY);
   });
   svg.addEventListener("mouseleave", ocultarTip);
 }
@@ -408,11 +485,15 @@ $("lista-municipios").innerHTML = mun.municipios
     return `<option value="${escapar(etiqueta)}"></option>`;
   })
   .join("");
+function buscarId(texto) {
+  const q = texto.trim().toLowerCase();
+  if (!q) return null;
+  if (porEtiqueta.has(q)) return porEtiqueta.get(q);
+  for (const [k, v] of porEtiqueta) if (k.startsWith(q)) return v;
+  return null;
+}
 function buscar() {
-  const q = $("buscador").value.trim().toLowerCase();
-  if (!q) return;
-  let id = porEtiqueta.get(q);
-  if (!id) for (const [k, v] of porEtiqueta) if (k.startsWith(q)) { id = v; break; }
+  const id = buscarId($("buscador").value);
   if (id) seleccionar(id, { volar: true });
 }
 $("buscador").addEventListener("change", buscar);
@@ -451,6 +532,68 @@ $("ubicacion").addEventListener("click", () => {
     () => decir("No se pudo obtener la ubicación (permiso denegado o sin señal)."),
     { enableHighAccuracy: false, timeout: 10000 },
   );
+});
+
+// ---------- Comparar municipios ----------
+const MAX_COMPARAR = 4;
+let comparados = [];
+function agregarComparacion(id) {
+  const aviso = $("comparar-aviso");
+  aviso.hidden = true;
+  if (comparados.includes(id)) return;
+  if (comparados.length >= MAX_COMPARAR) {
+    aviso.textContent = `Caben ${MAX_COMPARAR} municipios. Quita uno para agregar otro.`;
+    aviso.hidden = false;
+    return;
+  }
+  comparados.push(id);
+  pintarComparacion();
+  guardarVista();
+}
+function pintarComparacion() {
+  const nodo = $("comparacion");
+  if (!comparados.length) {
+    nodo.innerHTML = `<p class="sub">Todavía no hay municipios. Escribe uno arriba o abre uno en el mapa y elige «Comparar con otros».</p>`;
+    return;
+  }
+  nodo.innerHTML = comparados
+    .map((id) => {
+      const m = porId.get(id);
+      const { fraccion, largo } = tiempoEnSequia(m);
+      const c = categoriaEn(m, ULTIMO);
+      return `<div class="comparado">
+        <div class="comparado-cabeza">
+          <p><strong>${escapar(m.n)}</strong> <span class="sub">${escapar(m.e)}</span></p>
+          <button type="button" class="boton-icono quitar" data-id="${id}" aria-label="Quitar ${escapar(m.n)} de la comparación">${icono("no")}</button>
+        </div>
+        <div class="comparado-franja" data-id="${id}"></div>
+        <p class="sub">Hoy: ${c === null ? "sin dato" : c === 0 ? "sin sequía" : `${NOMBRES[c].toLowerCase()} (${CATS[c]})`}. En sequía el ${porcentaje(100 * fraccion, 0)} del tiempo${
+          largo.dias ? `; la más larga duró ${anios(largo.dias)}, hasta el ${fecha(FECHAS[largo.hasta])}` : ""
+        }.</p>
+      </div>`;
+    })
+    .join("");
+  for (const f of nodo.querySelectorAll(".comparado-franja")) montarFranja(f, porId.get(f.dataset.id));
+}
+function agregarDesdeBuscador() {
+  const id = buscarId($("comparar-buscador").value);
+  if (!id) {
+    $("comparar-aviso").textContent = "No encontré ese municipio. Elige uno de la lista.";
+    $("comparar-aviso").hidden = false;
+    return;
+  }
+  $("comparar-buscador").value = "";
+  agregarComparacion(id);
+}
+$("comparar-agregar").addEventListener("click", agregarDesdeBuscador);
+$("comparar-buscador").addEventListener("keydown", (e) => e.key === "Enter" && agregarDesdeBuscador());
+$("comparacion").addEventListener("click", (e) => {
+  const b = e.target.closest("button.quitar");
+  if (!b) return;
+  comparados = comparados.filter((x) => x !== b.dataset.id);
+  pintarComparacion();
+  guardarVista();
+  $("comparar-buscador").focus();
 });
 
 // ---------- Serie: área apilada de % de población por categoría (país o entidad) ----------
@@ -599,17 +742,51 @@ function pintarTablas() {
       .join("") +
     "</tbody>";
 
+  pintarRachas();
+}
+
+let modoRachas = "curso";
+let historico;
+$("rachas-modo").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  modoRachas = b.dataset.modo;
+  for (const x of $("rachas-modo").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+  pintarRachas();
+});
+const insigniaCat = (c) =>
+  c === null ? "–" : `<span class="insignia" style="font-weight:400;font-size:14px">${muestra(color.cat[c])}${CATS[c]}</span>`;
+function pintarRachas() {
+  if (modoRachas === "curso") {
+    $("rachas-lead").textContent = "Municipios que llevan más tiempo seguido en sequía (D1 o peor) hasta el último reporte. Haz clic en uno para verlo en el mapa.";
+    $("tabla-rachas").innerHTML =
+      `<thead><tr><th>Municipio</th><th>En sequía desde</th><th class="num">Reportes seguidos</th><th>Hoy</th></tr></thead><tbody>` +
+      (res.rachas.length
+        ? res.rachas
+            .map(
+              (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span class="sub">${escapar(r.entidad)}</span></td>
+            <td>${fecha(r.desde)}</td><td class="num">${numero.format(r.reportes)}</td><td>${insigniaCat(r.categoria)}</td></tr>`,
+            )
+            .join("")
+        : `<tr><td colspan="4">Ningún municipio está en sequía en el último reporte.</td></tr>`) +
+      "</tbody>";
+    return;
+  }
+  historico ??= mun.municipios
+    .map((m) => ({ m, ...tiempoEnSequia(m) }))
+    .sort((a, b) => b.fraccion - a.fraccion || (b.m.p ?? 0) - (a.m.p ?? 0))
+    .slice(0, 20);
+  $("rachas-lead").textContent = `Municipios que han pasado más tiempo en sequía (D1 o peor) desde ${FECHAS[0].slice(0, 4)}, con su sequía más larga. Haz clic en uno para verlo en el mapa.`;
   $("tabla-rachas").innerHTML =
-    `<thead><tr><th>Municipio</th><th>En sequía desde</th><th class="num">Reportes seguidos</th><th>Hoy</th></tr></thead><tbody>` +
-    (res.rachas.length
-      ? res.rachas
-          .map(
-            (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span class="sub">${escapar(r.entidad)}</span></td>
-          <td>${fecha(r.desde)}</td><td class="num">${numero.format(r.reportes)}</td>
-          <td><span class="insignia" style="font-weight:400;font-size:14px">${muestra(color.cat[r.categoria])}${CATS[r.categoria]}</span></td></tr>`,
-          )
-          .join("")
-      : `<tr><td colspan="4">Ningún municipio está en sequía en el último reporte.</td></tr>`) +
+    `<thead><tr><th>Municipio</th><th class="num">Tiempo en sequía</th><th>La más larga</th><th>Hoy</th></tr></thead><tbody>` +
+    historico
+      .map(
+        ({ m, fraccion, largo }) => `<tr class="clicable" data-id="${m.id}" tabindex="0"><td>${escapar(m.n)}<br><span class="sub">${escapar(m.e)}</span></td>
+          <td class="num">${porcentaje(100 * fraccion, 0)}</td>
+          <td>${anios(largo.dias)}<br><span class="sub">${fecha(FECHAS[largo.desde])} a ${fecha(FECHAS[largo.hasta])}</span></td>
+          <td>${insigniaCat(categoriaEn(m, ULTIMO))}</td></tr>`,
+      )
+      .join("") +
     "</tbody>";
 }
 function irAMunicipio(e) {
@@ -620,6 +797,52 @@ function irAMunicipio(e) {
 }
 $("tabla-rachas").addEventListener("click", irAMunicipio);
 $("tabla-rachas").addEventListener("keydown", irAMunicipio);
+
+// ---------- Qué cambió ----------
+// Último reporte contra el anterior, solo con municipios válidos en ambos (igual que en el pipeline).
+const MAX_CAMBIOS = 8;
+function pintarCambios() {
+  const grupos = { entraron: [], empeoraron: [], salieron: [] };
+  for (const m of mun.municipios) {
+    const a = categoriaEn(m, ULTIMO - 1);
+    const b = categoriaEn(m, ULTIMO);
+    if (a === null || b === null || a === b) continue;
+    if (a < UMBRAL && b >= UMBRAL) grupos.entraron.push({ m, a, b });
+    else if (a >= UMBRAL && b < UMBRAL) grupos.salieron.push({ m, a, b });
+    else if (a >= UMBRAL && b > a) grupos.empeoraron.push({ m, a, b });
+  }
+  const titulos = {
+    entraron: ["Entraron a sequía", "Ninguno entró a sequía."],
+    empeoraron: ["Ya en sequía y empeoraron", "Ninguno en sequía empeoró."],
+    salieron: ["Salieron de sequía", "Ninguno salió de sequía."],
+  };
+  $("cambios-lead").innerHTML =
+    `Del ${fecha(FECHAS[ULTIMO - 1])} al ${fecha(FECHAS[ULTIMO])}, los más poblados primero. ` +
+    `Para recibir esto con cada reporte, suscríbete al <a href="feed.xml">feed</a>.`;
+  $("cambios").innerHTML = Object.entries(grupos)
+    .map(([clave, lista]) => {
+      lista.sort((x, y) => (y.m.p ?? 0) - (x.m.p ?? 0));
+      const [titulo, vacio] = titulos[clave];
+      const resto = lista.length - MAX_CAMBIOS;
+      const items = lista
+        .slice(0, MAX_CAMBIOS)
+        .map(
+          ({ m, a, b }) => `<li><button type="button" class="enlace-boton" data-id="${m.id}">${escapar(m.n)}</button>
+            <span class="sub">${escapar(m.e)}. De ${CATS[a] === "Sin sequía" ? "sin sequía" : CATS[a]} a ${CATS[b] === "Sin sequía" ? "sin sequía" : CATS[b]}</span></li>`,
+        )
+        .join("");
+      return `<div><h3>${titulo}: ${numero.format(lista.length)}</h3>${
+        lista.length ? `<ul class="lista-cambios">${items}</ul>${resto > 0 ? `<p class="sub">y ${numero.format(resto)} más</p>` : ""}` : `<p class="sub">${vacio}</p>`
+      }</div>`;
+    })
+    .join("");
+}
+$("cambios").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-id]");
+  if (!b) return;
+  $("mapa").scrollIntoView({ behavior: sinMovimiento.matches ? "auto" : "smooth", block: "center" });
+  seleccionar(b.dataset.id, { volar: true });
+});
 
 // ---------- Alerta temprana ----------
 // Municipios fuera de sequía hoy, ordenados por probabilidad de estar en sequía en el horizonte.
@@ -756,15 +979,19 @@ function pintarTodo() {
   pintarAlerta();
   pintarEvaluacion();
   if (estado.seleccionado) pintarDetalle(porId.get(estado.seleccionado));
+  pintarComparacion();
 }
 pintarEncabezado();
+pintarCambios();
 ponerFecha(ULTIMO);
 pintarTablaSerie();
 pintarTodo();
 
 const vista = new URLSearchParams(location.hash.slice(1));
-if (publicados.some((h) => `h${h.horizonte}` === vista.get("capa"))) ponerCapa(vista.get("capa"));
-else if (FECHAS.includes(vista.get("fecha"))) ponerFecha(FECHAS.indexOf(vista.get("fecha")));
+if (vista.get("capa") === "cambio" || publicados.some((h) => `h${h.horizonte}` === vista.get("capa"))) ponerCapa(vista.get("capa"));
+if (capaConTiempo() && FECHAS.includes(vista.get("fecha"))) ponerFecha(FECHAS.indexOf(vista.get("fecha")));
+comparados = (vista.get("comparar") ?? "").split(",").filter((id) => porId.has(id)).slice(0, MAX_COMPARAR);
+pintarComparacion();
 if (porId.has(vista.get("m"))) seleccionar(vista.get("m"), { volar: true });
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -774,5 +1001,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
 let espera;
 new ResizeObserver(() => {
   clearTimeout(espera);
-  espera = setTimeout(pintarSerie, 120);
+  espera = setTimeout(() => {
+    pintarSerie();
+    pintarComparacion();
+  }, 120);
 }).observe($("grafica"));

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import config
+from . import config, feed
 from .sequia import Monitor
 
 LETRAS = np.array(list("012345"))
@@ -147,3 +147,4 @@ def construir(destino: Path, monitor: Monitor, inegi: pd.DataFrame, mapa: dict, 
     ancho.insert(2, "entidad", municipios["entidad"])
     ancho.to_csv(datos / "sequia_municipal.csv", index=False, encoding="utf-8")
     monitor.rechazos.to_csv(datos / "rechazos.csv", index=False, encoding="utf-8")
+    (destino / "feed.xml").write_text(feed.atom(monitor, municipios), encoding="utf-8", newline="\n")
