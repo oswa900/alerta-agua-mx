@@ -9,6 +9,7 @@ URL_MONITOR = (
 PAGINA_MONITOR = (
     "https://smn.conagua.gob.mx/es/climatologia/monitor-de-sequia/monitor-de-sequia-en-mexico"
 )
+URL_SITIO = "https://oswa900.github.io/alerta-agua-mx/"
 URL_INEGI_MUN = "https://gaia.inegi.org.mx/wscatgeo/v2/geo/mgem/{ent:02d}"
 N_ENTIDADES = 32
 

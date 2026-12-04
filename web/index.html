@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="estilo.css">
+  <link rel="alternate" type="application/atom+xml" title="Reportes de sequía" href="feed.xml">
 </head>
 <body>
   <a class="saltar" href="#mapa-seccion">Saltar al mapa</a>
@@ -94,6 +95,14 @@
     </section>
 
     <div class="contenedor">
+    <section class="seccion" aria-labelledby="t-cambios">
+      <div class="seccion-cabeza">
+        <h2 id="t-cambios">Qué cambió desde el reporte anterior</h2>
+        <p id="cambios-lead"></p>
+      </div>
+      <div class="tres-columnas" id="cambios"></div>
+    </section>
+
     <section class="seccion" id="alerta" aria-labelledby="t-alerta" hidden>
       <div class="seccion-cabeza">
         <h2 id="t-alerta">Dónde podría empezar una sequía</h2>
@@ -165,6 +174,7 @@
         <li><a href="datos/sequia_municipal.csv">Sequía por municipio y fecha</a> (CSV, 9 MB)</li>
         <li><a href="datos/resumen.json">Indicadores del último reporte</a> (JSON)</li>
         <li><a href="datos/pronostico.json">Pronóstico y su evaluación</a> (JSON)</li>
+        <li><a href="feed.xml">Feed Atom con un resumen de cada reporte</a>, para tu lector de feeds</li>
         <li><a href="datos/validacion.json">Reporte de validación</a> y <a href="datos/rechazos.csv">datos rechazados</a></li>
       </ul>
     </section>

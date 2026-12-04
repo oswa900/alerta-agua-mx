@@ -660,6 +660,52 @@ function irAMunicipio(e) {
 $("tabla-rachas").addEventListener("click", irAMunicipio);
 $("tabla-rachas").addEventListener("keydown", irAMunicipio);
 
+// ---------- Qué cambió ----------
+// Último reporte contra el anterior, solo con municipios válidos en ambos (igual que en el pipeline).
+const MAX_CAMBIOS = 8;
+function pintarCambios() {
+  const grupos = { entraron: [], empeoraron: [], salieron: [] };
+  for (const m of mun.municipios) {
+    const a = categoriaEn(m, ULTIMO - 1);
+    const b = categoriaEn(m, ULTIMO);
+    if (a === null || b === null || a === b) continue;
+    if (a < UMBRAL && b >= UMBRAL) grupos.entraron.push({ m, a, b });
+    else if (a >= UMBRAL && b < UMBRAL) grupos.salieron.push({ m, a, b });
+    else if (a >= UMBRAL && b > a) grupos.empeoraron.push({ m, a, b });
+  }
+  const titulos = {
+    entraron: ["Entraron a sequía", "Ninguno entró a sequía."],
+    empeoraron: ["Ya en sequía y empeoraron", "Ninguno en sequía empeoró."],
+    salieron: ["Salieron de sequía", "Ninguno salió de sequía."],
+  };
+  $("cambios-lead").innerHTML =
+    `Del ${fecha(FECHAS[ULTIMO - 1])} al ${fecha(FECHAS[ULTIMO])}, los más poblados primero. ` +
+    `Para recibir esto con cada reporte, suscríbete al <a href="feed.xml">feed</a>.`;
+  $("cambios").innerHTML = Object.entries(grupos)
+    .map(([clave, lista]) => {
+      lista.sort((x, y) => (y.m.p ?? 0) - (x.m.p ?? 0));
+      const [titulo, vacio] = titulos[clave];
+      const resto = lista.length - MAX_CAMBIOS;
+      const items = lista
+        .slice(0, MAX_CAMBIOS)
+        .map(
+          ({ m, a, b }) => `<li><button type="button" class="enlace-boton" data-id="${m.id}">${escapar(m.n)}</button>
+            <span class="sub">${escapar(m.e)}. De ${CATS[a] === "Sin sequía" ? "sin sequía" : CATS[a]} a ${CATS[b] === "Sin sequía" ? "sin sequía" : CATS[b]}</span></li>`,
+        )
+        .join("");
+      return `<div><h3>${titulo}: ${numero.format(lista.length)}</h3>${
+        lista.length ? `<ul class="lista-cambios">${items}</ul>${resto > 0 ? `<p class="sub">y ${numero.format(resto)} más</p>` : ""}` : `<p class="sub">${vacio}</p>`
+      }</div>`;
+    })
+    .join("");
+}
+$("cambios").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-id]");
+  if (!b) return;
+  $("mapa").scrollIntoView({ behavior: sinMovimiento.matches ? "auto" : "smooth", block: "center" });
+  seleccionar(b.dataset.id, { volar: true });
+});
+
 // ---------- Alerta temprana ----------
 // Municipios fuera de sequía hoy, ordenados por probabilidad de estar en sequía en el horizonte.
 let horizonteAlerta = publicados[0]?.horizonte;
@@ -797,6 +843,7 @@ function pintarTodo() {
   if (estado.seleccionado) pintarDetalle(porId.get(estado.seleccionado));
 }
 pintarEncabezado();
+pintarCambios();
 ponerFecha(ULTIMO);
 pintarTablaSerie();
 pintarTodo();
