@@ -135,8 +135,12 @@
     <section class="seccion dos-columnas">
       <div>
         <div class="seccion-cabeza">
-          <h2 id="t-entidades">Por entidad</h2>
-          <p>Último reporte, ordenado por porcentaje de la población en sequía.</p>
+          <h2 id="t-entidades">Por entidad y por cuenca</h2>
+          <p>Último reporte, ordenado por porcentaje de la población en sequía. Los organismos de cuenca son las 13 regiones con que CONAGUA administra el agua.</p>
+        </div>
+        <div class="segmentado" role="group" aria-label="Agrupar por" id="agrupar">
+          <button type="button" data-grupo="entidades" aria-pressed="true">Entidades</button>
+          <button type="button" data-grupo="organismos" aria-pressed="false">Organismos de cuenca</button>
         </div>
         <div class="tabla-desplazable"><table id="tabla-entidades"></table></div>
       </div>

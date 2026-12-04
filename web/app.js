@@ -572,11 +572,20 @@ function pintarTablaSerie() {
 }
 
 // ---------- Tablas ----------
+let grupoTabla = "entidades";
+$("agrupar").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  grupoTabla = b.dataset.grupo;
+  for (const x of $("agrupar").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+  pintarTablas();
+});
 function pintarTablas() {
-  const maxPct = Math.max(1, ...res.entidades.map((e) => e.pct_sequia ?? 0));
+  const filas = res[grupoTabla];
+  const maxPct = Math.max(1, ...filas.map((e) => e.pct_sequia ?? 0));
   $("tabla-entidades").innerHTML =
-    `<thead><tr><th>Entidad</th><th class="num">Personas en sequía</th><th class="num">% de la población</th><th class="num">Municipios en sequía</th><th>Peor categoría</th></tr></thead><tbody>` +
-    res.entidades
+    `<thead><tr><th>${grupoTabla === "entidades" ? "Entidad" : "Organismo de cuenca"}</th><th class="num">Personas en sequía</th><th class="num">% de la población</th><th class="num">Municipios en sequía</th><th>Peor categoría</th></tr></thead><tbody>` +
+    filas
       .map(
         (e) => `<tr><td>${escapar(e.nombre)}</td><td class="num">${numero.format(e.poblacion_sequia)}</td>
         <td class="num"><span class="barra-celda"><i style="width:${(60 * (e.pct_sequia ?? 0)) / maxPct}px"></i>${e.pct_sequia === null ? "–" : porcentaje(e.pct_sequia)}</span></td>
