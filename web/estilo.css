@@ -25,6 +25,12 @@
   --prob-3: #1757ac;
   --prob-4: #0e3d7e;
   --sin-dato: #d1cfca;
+  /* Cambio en un año: divergente, azul (mejoró) · gris · naranja (empeoró) */
+  --cambio-0: #2370cd;
+  --cambio-1: #84b9f3;
+  --cambio-2: #e9e7e2;
+  --cambio-3: #f0a860;
+  --cambio-4: #bf561a;
   --radio: 6px;
   --rapido: 150ms;
   --letra: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -54,6 +60,11 @@
     --prob-3: #6aabf1;
     --prob-4: #b6d5f8;
     --sin-dato: #3a3a3a;
+    --cambio-0: #6aabf1;
+    --cambio-1: #1757ac;
+    --cambio-2: #2e2e2e;
+    --cambio-3: #a94d18;
+    --cambio-4: #ee8f45;
   }
 }
 
