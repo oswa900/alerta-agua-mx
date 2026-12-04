@@ -12,6 +12,8 @@ const personas = (n) =>
 const escapar = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const $ = (id) => document.getElementById(id);
+const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)");
+const icono = (id) => `<svg class="icono" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
 // ---------- Colores (tokens CSS, se releen si cambia el modo claro/oscuro) ----------
 let color;
@@ -86,7 +88,8 @@ function pintarEncabezado() {
   const n = res.nacional;
   const c = res.cambios;
   const generado = new Date(res.generado_utc).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
-  $("meta").textContent = `Último reporte del SMN: ${fecha(res.ultima_fecha)} · Datos procesados: ${generado}`;
+  $("sello").textContent = `Reporte del SMN al ${fecha(res.ultima_fecha)}`;
+  $("meta").textContent = `Datos procesados el ${generado}.`;
   $("kpi-pob").textContent = personas(n.poblacion_sequia);
   $("kpi-pob-nota").textContent = `${porcentaje((100 * n.poblacion_sequia) / n.poblacion)} de la población (D1–D4)`;
   $("kpi-mun").textContent = numero.format(n.municipios_sequia);
@@ -211,14 +214,14 @@ function ponerFecha(t) {
 function detener() {
   clearInterval(estado.animacion);
   estado.animacion = null;
-  $("reproducir").textContent = "▶";
-  $("reproducir").setAttribute("aria-label", "Reproducir la historia");
+  $("reproducir").innerHTML = icono("play");
+  $("reproducir").setAttribute("aria-label", "Reproducir la historia desde 2003");
 }
 deslizador.addEventListener("input", () => ponerFecha(Number(deslizador.value)));
 $("reproducir").addEventListener("click", () => {
   if (estado.animacion) return detener();
   if (estado.t >= ULTIMO) ponerFecha(0);
-  $("reproducir").textContent = "❚❚";
+  $("reproducir").innerHTML = icono("pausa");
   $("reproducir").setAttribute("aria-label", "Pausar");
   estado.animacion = setInterval(() => (estado.t >= ULTIMO ? detener() : ponerFecha(estado.t + 1)), 90);
 });
@@ -321,7 +324,10 @@ function seleccionar(id, { volar = false } = {}) {
   capa.setStyle(estilo);
   const l = capasPorId.get(id);
   l?.bringToFront();
-  if (volar && l) mapa.flyToBounds(l.getBounds(), { maxZoom: 8, duration: 0.6 });
+  if (volar && l) {
+    if (sinMovimiento.matches) mapa.fitBounds(l.getBounds(), { maxZoom: 8 });
+    else mapa.flyToBounds(l.getBounds(), { maxZoom: 8, duration: 0.6 });
+  }
   $("buscador").value = `${m.n}, ${m.e}`;
   history.replaceState(null, "", `#m=${id}`);
   pintarDetalle(m);
@@ -481,7 +487,7 @@ function pintarTablas() {
     (res.rachas.length
       ? res.rachas
           .map(
-            (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span style="color:var(--texto-2);font-size:13px">${escapar(r.entidad)}</span></td>
+            (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span class="sub">${escapar(r.entidad)}</span></td>
           <td>${fecha(r.desde)}</td><td class="num">${numero.format(r.reportes)}</td>
           <td><span class="insignia" style="font-weight:400;font-size:14px">${muestra(color.cat[r.categoria])}${CATS[r.categoria]}</span></td></tr>`,
           )
@@ -492,7 +498,7 @@ function pintarTablas() {
 function irAMunicipio(e) {
   const fila = e.target.closest("tr[data-id]");
   if (!fila || (e.type === "keydown" && e.key !== "Enter")) return;
-  $("mapa").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("mapa").scrollIntoView({ behavior: sinMovimiento.matches ? "auto" : "smooth", block: "center" });
   seleccionar(fila.dataset.id, { volar: true });
 }
 $("tabla-rachas").addEventListener("click", irAMunicipio);
@@ -519,7 +525,7 @@ function pintarEvaluacion() {
         .join("");
       return `<article class="tarjeta">
         <h3>A ${h.etiqueta}</h3>
-        <span class="estado">${h.publicado ? `✓ Publicado · objetivo ${fecha(h.fecha_objetivo)}` : "✕ No publicado"}</span>
+        <p class="estado ${h.publicado ? "si" : "no"}">${h.publicado ? `${icono("ok")}Publicado, para el ${fecha(h.fecha_objetivo)}` : `${icono("no")}No publicado`}</p>
         <p>Modelo: Markov ${escapar(e.elegido)}. En la prueba (${p.origenes} reportes, ${fecha(p.desde)} a ${fecha(p.hasta)}; ${numero.format(p.casos)} pronósticos) fue ${mejora}.</p>
         <div class="tabla-desplazable"><table><thead><tr><th></th><th class="num">RPS</th><th class="num">Brier sequía</th><th class="num">Acierto</th></tr></thead><tbody>${filas}</tbody></table></div>
         <details class="como-tabla"><summary>Candidatos comparados en validación (${fecha(e.validacion.desde)} a ${fecha(e.validacion.hasta)})</summary>
