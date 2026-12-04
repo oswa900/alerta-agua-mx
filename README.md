@@ -3,19 +3,75 @@
 [![CI](https://github.com/oswa900/alerta-agua-mx/actions/workflows/ci.yml/badge.svg)](https://github.com/oswa900/alerta-agua-mx/actions/workflows/ci.yml)
 [![Actualización](https://github.com/oswa900/alerta-agua-mx/actions/workflows/actualizar.yml/badge.svg)](https://github.com/oswa900/alerta-agua-mx/actions/workflows/actualizar.yml)
 
-Monitor de sequía para los 2,478 municipios de México, con historia desde 2003 y un pronóstico probabilístico a 1 y 3 meses. Usa datos abiertos del Servicio Meteorológico Nacional (SMN-CONAGUA) y de INEGI. No necesita llaves ni cuentas.
+**¿Tu municipio está en sequía? ¿Desde cuándo? ¿Es normal para la época? ¿Va a seguir así?** Alerta de Agua MX responde esas preguntas para los 2,478 municipios de México, con la historia completa desde 2003 y un pronóstico a uno y tres meses. Se actualiza sola cada día con datos abiertos del Servicio Meteorológico Nacional (SMN-CONAGUA) y de INEGI.
 
 **Página:** https://oswa900.github.io/alerta-agua-mx/
 
-## Qué problema resuelve
+![Portada: el titular con las personas en sequía junto al mapa de México coloreado por categoría de sequía](docs/capturas/portada.png)
 
-El Monitor de Sequía de México se publica dos veces al mes como una hoja de cálculo con 2,478 filas y más de 400 columnas. Ahí está la respuesta a preguntas importantes, pero no es fácil de leer:
+## Por qué existe
 
-1. **¿Cuánta gente vive hoy en sequía y dónde?** Personas y municipios por categoría (D0 a D4), por entidad y por organismo de cuenca, con el cambio contra el reporte anterior.
-2. **¿Mi municipio está en sequía? ¿Desde cuándo? ¿Es normal?** Buscador y botón de «mi ubicación», categoría actual, racha en curso y una franja con toda su historia desde 2003.
-3. **¿Qué tan probable es que siga o entre en sequía?** Probabilidad de cada categoría a ~1 y ~3 meses. Solo se publica si le gana a referencias simples en un periodo que el modelo no vio.
+La sequía en México no es algo excepcional. En abril de 2011 llegó a municipios donde vive el 88.6% de la población. En 2022 Monterrey tuvo cortes de agua con sus presas casi vacías. En el reporte del 15 de noviembre de 2026, 21.2 millones de personas viven en municipios con sequía.
 
-## Qué tiene la página
+Los datos para seguirla son públicos: el SMN publica el Monitor de Sequía dos veces al mes. El problema es cómo salen: una hoja de cálculo de 2,478 filas y más de 400 columnas, sin mapa, sin buscador y sin contexto. Para saber si tu municipio está en sequía hay que encontrar su fila, ir hasta la última columna y descifrar un código del 0 al 5. Si quieres saber si eso es normal o si va a empeorar, no hay dónde verlo.
+
+Este proyecto convierte ese archivo en una página que se usa desde el celular, y cuida que lo que muestra sea correcto: valida cada dato, calcula las cifras dos veces por caminos distintos y solo publica el pronóstico si demuestra que es mejor que suponer que todo sigue igual.
+
+## Para quién es
+
+| Si eres… | Te sirve para… |
+|---|---|
+| **Cualquier persona** | Buscar tu municipio (o usar tu ubicación) y ver si está en sequía, desde cuándo, si es normal para la época y qué tan probable es que siga. |
+| **Periodista** | Ver qué municipios entraron o salieron de sequía en el último reporte, suscribirte al feed, descargar los datos y compartir un enlace a una vista exacta (municipio, fecha y capa). |
+| **Protección civil, organismos de agua o productores** | Ver qué municipios que hoy no están en sequía tienen más probabilidad de entrar en los próximos meses, y cuánta gente vive ahí. |
+| **Estudiante o investigador** | Descargar toda la historia en CSV y revisar las reglas de validación y la evaluación del pronóstico, documentadas en [docs/DISENO.md](docs/DISENO.md). |
+
+## Qué puedes hacer
+
+### Buscar tu municipio
+
+Escribe su nombre o usa «Mi ubicación» (la ubicación no sale de tu equipo). Verás su categoría actual, desde cuándo está así, cuánto tiempo ha pasado en sequía desde 2003, si es normal para esta época del año, una franja con toda su historia y el pronóstico. Puedes descargar su historia en CSV.
+
+![Panel de Monterrey junto al mapa acercado a su municipio](docs/capturas/municipio.png)
+
+### Ver qué cambió en el último reporte
+
+Los municipios que entraron a sequía, los que empeoraron y los que salieron, los más poblados primero. Cada uno se abre en el mapa con un clic. Lo mismo llega por [feed Atom](https://oswa900.github.io/alerta-agua-mx/feed.xml) con cada reporte nuevo.
+
+![Tres listas: entraron a sequía, empeoraron y salieron de sequía](docs/capturas/cambios.png)
+
+### Comparar municipios
+
+Hasta cuatro historias alineadas en el tiempo, para ver si las sequías llegan juntas. La comparación queda guardada en el enlace.
+
+![Franjas de historia de Monterrey, Hermosillo y Mexicali una debajo de otra](docs/capturas/comparar.png)
+
+### Ver cómo se ve en las presas
+
+Imágenes de presas en sequía, cada una con la categoría que tenía su municipio ese día y un botón para verlo en el mapa en esa fecha.
+
+![Presa El Palote casi vacía y la Presa La Boca vista por satélite](docs/capturas/presas.jpg)
+
+### Revisar qué tan confiable es el pronóstico
+
+La página muestra contra qué se comparó el pronóstico, cuánto mejor fue y si sus probabilidades se cumplen: cuando dice 30%, ¿pasa cerca de 30% de las veces?
+
+![Tablas de evaluación y diagramas de calibración del pronóstico a uno y tres meses](docs/capturas/pronostico.png)
+
+### Usarla en el celular, de día o de noche
+
+Funciona desde 320 px de ancho y sigue el modo claro u oscuro del sistema.
+
+<p align="center"><img src="docs/capturas/movil.png" width="560" alt="La página en un celular, en modo claro y en modo oscuro"></p>
+
+### Compartirla
+
+Cada actualización genera la vista previa que aparece al mandar el enlace por WhatsApp o redes, con el dato del último reporte.
+
+![Vista previa para compartir: titular y mapa del último reporte](docs/capturas/compartir.png)
+
+<details>
+<summary><strong>Lista completa de funciones</strong></summary>
 
 - **El mapa abre la página**, con el dato principal del último reporte como titular. Tiene línea de tiempo desde 2003 (se puede reproducir), una capa de cambio en un año y capas de probabilidad a ~1 y ~3 meses.
 - **Panel por municipio:** categoría actual, racha, tiempo en sequía desde 2003, su sequía más larga, si es normal para la época, historia completa, pronóstico y descarga de su historia en CSV. Se llega por búsqueda, por clic o con «Mi ubicación».
@@ -30,6 +86,8 @@ El Monitor de Sequía de México se publica dos veces al mes como una hoja de c�
 - **Evaluación del pronóstico** con su diagrama de calibración: si dice 30%, ¿ocurre cerca de 30% de las veces?
 - **Enlaces que guardan la vista** (municipio, capa, fecha y comparación), p. ej. `#m=19039&fecha=2011-04-30` o `#comparar=19039,26030`.
 - Aviso junto al titular si el SMN lleva más de 25 días sin publicar.
+
+</details>
 
 ## Estado
 
@@ -70,7 +128,7 @@ descargar ──> validar ──> cruzar con INEGI ──> KPIs (DuckDB = pandas
 - **Validación con motivos.** Cada fila o celda rechazada queda en `rechazos.csv` con su motivo: clave inconsistente o duplicada, o categoría desconocida. Si se rechaza más de 1% de las celdas, el proceso se detiene, porque probablemente el archivo cambió de formato. Las reglas están en [docs/DISENO.md](docs/DISENO.md#validacion).
 - **KPIs verificados.** Las agregaciones se calculan en SQL con DuckDB (`src/alerta_agua/sql/`) y otra vez en pandas. Si no coinciden, el proceso se detiene.
 - **Pronóstico honesto.** Hay cinco cadenas de Markov candidatas, de la más simple a la más detallada. Se elige una en una ventana de validación (2022-2024) y se prueba en otra posterior (2024-2026) contra persistencia y climatología, entrenando siempre solo con lo que se sabía en cada fecha. Una prueba automática verifica que no haya fuga de información.
-- **Página sin servidor.** HTML, CSS y JS sin paso de build; Leaflet desde CDN con SRI. Tipografía Atkinson Hyperlegible, modo oscuro, paletas validadas para daltonismo, controles de 44 px, foco visible para teclado y sin animaciones si el sistema pide reducir movimiento.
+- **Página sin servidor.** HTML, CSS y JS sin paso de build; Leaflet desde CDN con SRI. Tipografía Archivo, modo oscuro, paletas validadas para daltonismo, controles de 44 px, foco visible para teclado y sin animaciones si el sistema pide reducir movimiento.
 
 ## Uso local
 
