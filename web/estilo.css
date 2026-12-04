@@ -189,6 +189,17 @@ button, input, select { font: inherit; }
 .seccion-cabeza p { margin: 10px 0 0; color: var(--tinta-2); font-size: 16px; }
 .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
 .dos-columnas > div { min-width: 0; }
+.fotos { display: grid; grid-template-columns: 1.333fr 0.822fr; gap: 28px; align-items: start; }
+.foto { margin: 0; min-width: 0; }
+.foto img { display: block; width: 100%; height: auto; background: var(--linea); }
+.foto figcaption { margin-top: 12px; font-size: 15px; color: var(--tinta-2); max-width: 62ch; }
+.foto figcaption p { margin: 0 0 6px; }
+.foto figcaption strong { color: var(--tinta); }
+.foto-dato { color: var(--tinta); }
+.foto-dato .muestra { margin-right: 4px; vertical-align: -1px; }
+.foto-dato .enlace-boton { min-height: 32px; font-size: 15px; text-align: left; }
+.credito { font-size: 13px; }
+.credito a { color: inherit; }
 .tres-columnas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
 .tres-columnas h3 { font-size: 18px; margin: 0 0 10px; }
 .lista-cambios { list-style: none; margin: 0; padding: 0; }
@@ -246,7 +257,7 @@ tbody tr.clicable:hover td:first-child { color: var(--agua); text-decoration: un
 
 @media (max-width: 1020px) {
   .portada-rejilla { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .dos-columnas, .tarjetas, .tres-columnas { grid-template-columns: 1fr; gap: 28px; }
+  .dos-columnas, .tarjetas, .tres-columnas, .fotos { grid-template-columns: 1fr; gap: 28px; }
   .barra-enlaces li:nth-child(-n + 6) { display: none; }
   #mapa { height: 460px; }
 }

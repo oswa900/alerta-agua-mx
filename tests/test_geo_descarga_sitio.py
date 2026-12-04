@@ -63,6 +63,8 @@ def test_construir_sitio(crudo, inegi, tmp_path, carpeta_inegi):
                     kpis.rachas(monitor), pron, {"ok": True}, {"sha256": "abc"})
 
     assert (destino / "index.html").exists() and (destino / "app.js").exists()
+    from PIL import Image
+    assert Image.open(destino / "compartir.png").size == (1200, 630)
     mun = json.loads((destino / "datos" / "municipios.json").read_text(encoding="utf-8"))
     assert len(mun["fechas"]) == 36
     m4 = mun["municipios"][3]
@@ -96,3 +98,5 @@ def test_feed_atom(crudo, inegi, tmp_path, carpeta_inegi):
     entradas = raiz.findall("a:entry", ns)
     assert len(entradas) == 5
     assert entradas[0].find("a:id", ns).text.endswith("reporte/2014-12-31")
+    parrafos = entradas[0].findall("a:content/{http://www.w3.org/1999/xhtml}div/{http://www.w3.org/1999/xhtml}p", ns)
+    assert parrafos[0].text.startswith("3 de 4 municipios")

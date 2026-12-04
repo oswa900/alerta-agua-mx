@@ -596,6 +596,29 @@ $("comparacion").addEventListener("click", (e) => {
   $("comparar-buscador").focus();
 });
 
+// ---------- Fotos de presas: la categoría de su municipio en el reporte más cercano anterior ----------
+for (const fig of document.querySelectorAll(".foto")) {
+  const m = porId.get(fig.dataset.municipio);
+  let t = FECHAS.length - 1;
+  while (t > 0 && FECHAS[t] > fig.dataset.fecha) t--;
+  if (!m) continue;
+  const c = categoriaEn(m, t);
+  const nombre = c === null ? "sin dato" : c === 0 ? "sin sequía" : `${NOMBRES[c].toLowerCase()} (${CATS[c]})`;
+  const dato = fig.querySelector(".foto-dato");
+  dato.innerHTML = `${muestra(c === null ? color.sinDato : color.cat[c])} En el reporte del ${fecha(FECHAS[t])}, ${escapar(m.n)} estaba en ${nombre}. `;
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.className = "enlace-boton";
+  boton.textContent = `Ver ${m.n} en el mapa ese día`;
+  boton.addEventListener("click", () => {
+    if (estado.capa !== "observado") ponerCapa("observado");
+    ponerFecha(t);
+    $("mapa").scrollIntoView({ behavior: sinMovimiento.matches ? "auto" : "smooth", block: "center" });
+    seleccionar(m.id, { volar: true });
+  });
+  dato.append(boton);
+}
+
 // ---------- Serie: área apilada de % de población por categoría (país o entidad) ----------
 // Por entidad se calcula aquí, con la historia de cada municipio y su población del Censo 2020.
 const seriesEntidad = new Map();

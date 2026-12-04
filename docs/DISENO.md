@@ -119,3 +119,9 @@ La primera versión de la portada se veía como cualquier tablero: una etiqueta 
 - **Colores de carta topográfica:** papel gris verdoso (`#f3f5f2`), tinta azul pizarra (`#17212b`), mar azul pálido (`#dce8ef`) y azul hidrográfico (`#1c5d99`) para lo que se puede tocar. El naranja queda reservado para los datos de sequía, así que nunca compite con un botón.
 - **Una sola familia tipográfica:** Archivo, que tiene eje de anchura. El titular va ancho y pesado (112 %, 800); las tablas usan la versión estrecha (85 %) para que quepan más columnas sin bajar el tamaño.
 - **Sin adornos de plantilla:** sin etiquetas en mayúsculas sobre los títulos, sin separadores de punto medio, sin líneas finas entre secciones ni tarjetas con sombra. La única animación es la de la línea de tiempo, que la persona inicia.
+
+### Imágenes
+
+- Las fotos son de presas reales en sequía, con licencia libre, y cada una dice qué categoría tenía su municipio en el reporte anterior más cercano a la fecha de la imagen. Una tercera candidata (Presa Xolo, 2014) se descartó porque su municipio no estaba en sequía ese día: la foto contradecía los datos que la acompañaban.
+- Nada de fotos genéricas de tierra agrietada: ilustran la palabra «sequía» pero no dicen nada de México ni de estos datos.
+- `compartir.png` (1200×630) se dibuja con Pillow en cada actualización: el titular del último reporte y el mapa con los mismos colores de la página, en Archivo.
