@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import config, feed
+from . import config, feed, imagen
 from .sequia import Monitor
 
 LETRAS = np.array(list("012345"))
@@ -133,7 +133,14 @@ def construir(destino: Path, monitor: Monitor, inegi: pd.DataFrame, mapa: dict, 
             ],
         },
     )
-    _escribir_json(datos / "resumen.json", resumen(monitor, municipios, indicadores, cambios, rachas, meta_fuente))
+    datos_resumen = resumen(monitor, municipios, indicadores, cambios, rachas, meta_fuente)
+    _escribir_json(datos / "resumen.json", datos_resumen)
+    ultimo = monitor.codigos[:, -1]
+    imagen.compartir(
+        destino / "compartir.png", mapa,
+        {cve: (None if c == config.SIN_DATO else int(c)) for cve, c in zip(municipios["cvegeo"], ultimo)},
+        datos_resumen["nacional"]["poblacion_sequia"], monitor.fechas[-1],
+    )
     _escribir_json(datos / "pronostico.json", pronostico)
     _escribir_json(datos / "validacion.json", validacion)
 

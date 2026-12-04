@@ -10,6 +10,12 @@
   <meta property="og:title" content="Alerta de Agua MX: sequía por municipio">
   <meta property="og:description" content="Sequía en los 2,478 municipios de México desde 2003, con pronóstico a 1 y 3 meses.">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://oswa900.github.io/alerta-agua-mx/">
+  <meta property="og:image" content="https://oswa900.github.io/alerta-agua-mx/compartir.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Mapa de México coloreado por la sequía de cada municipio en el último reporte del SMN">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 7 9 12 9 17a9 9 0 0 1-18 0c0-5 4-10 9-17z' fill='%23bf561a'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -110,6 +116,35 @@
       </div>
       <div class="segmentado" role="group" aria-label="Horizonte de la alerta" id="alerta-horizonte"></div>
       <div class="tabla-desplazable"><table id="tabla-alerta"></table></div>
+    </section>
+
+    <section class="seccion" aria-labelledby="t-presas">
+      <div class="seccion-cabeza">
+        <h2 id="t-presas">Así se ve en las presas</h2>
+        <p>El monitor mide la sequía en el clima; las presas muestran lo que deja. Junto a cada imagen está la categoría que tenía su municipio en el reporte más cercano.</p>
+      </div>
+      <div class="fotos">
+        <figure class="foto" data-municipio="11020" data-fecha="2025-05-16">
+          <img src="img/presa-el-palote-800.jpg" srcset="img/presa-el-palote-800.jpg 800w, img/presa-el-palote-1600.jpg 1600w"
+               sizes="(max-width: 1020px) 100vw, 680px" width="1600" height="1200" loading="lazy"
+               alt="La Presa El Palote casi vacía: una franja de agua al fondo, el vaso cubierto de pasto y tierra seca, y la ciudad de León detrás.">
+          <figcaption>
+            <p><strong>Presa El Palote, León, Guanajuato, 16 de mayo de 2025.</strong> En niveles mínimos.</p>
+            <p class="foto-dato"></p>
+            <p class="credito">Foto: <a href="https://commons.wikimedia.org/wiki/File:Sequ%C3%ADa_en_Presa_El_Palote_(Le%C3%B3n,_Guanajuato).jpg">Juan Carlos Fonseca Mata</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>. Reducida.</p>
+          </figcaption>
+        </figure>
+        <figure class="foto" data-municipio="19049" data-fecha="2022-07-08">
+          <img src="img/presa-la-boca-600.jpg" srcset="img/presa-la-boca-600.jpg 600w, img/presa-la-boca-1000.jpg 1000w"
+               sizes="(max-width: 1020px) 100vw, 420px" width="1000" height="1217" loading="lazy"
+               alt="Imagen de satélite de la Presa La Boca: el agua ocupa una parte pequeña del contorno amarillo que marca la presa llena.">
+          <figcaption>
+            <p><strong>Presa La Boca, Santiago, Nuevo León, 8 de julio de 2022.</strong> Una de las fuentes de agua de Monterrey, que ese verano tuvo cortes. Imagen de satélite en falso color: la vegetación se ve roja y la línea amarilla marca la orilla con la presa llena.</p>
+            <p class="foto-dato"></p>
+            <p class="credito">Imagen: <a href="https://commons.wikimedia.org/wiki/File:Ongoing_drought_affecting_water_supply_in_Mexico.jpg">Unión Europea, Copernicus Sentinel-2</a>. Recortada.</p>
+          </figcaption>
+        </figure>
+      </div>
     </section>
 
     <section class="seccion" aria-labelledby="t-serie">

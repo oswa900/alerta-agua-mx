@@ -22,6 +22,8 @@ El Monitor de Sequía de México se publica dos veces al mes como una hoja de c�
 - **Qué cambió desde el reporte anterior:** municipios que entraron a sequía, que empeoraron y que salieron, los más poblados primero.
 - **Feed Atom** (`feed.xml`) con un resumen de cada reporte, para seguir el monitor desde un lector de feeds.
 - **Comparar municipios:** hasta cuatro historias alineadas en el tiempo.
+- **Así se ve en las presas:** dos imágenes de presas en sequía (El Palote en León y La Boca en Monterrey), cada una con la categoría que tenía su municipio ese día y un botón para verlo en el mapa en esa fecha.
+- **Vista previa al compartir:** `compartir.png` se genera en cada actualización con el mapa y el titular del último reporte.
 - **Alerta temprana:** municipios que hoy no están en sequía, ordenados por probabilidad de entrar, y cuánta gente se espera que entre.
 - **Historia por entidad:** la gráfica de población por categoría para todo el país o para cualquier estado, con su pico histórico.
 - **Tablas por entidad y por organismo de cuenca**, las sequías más largas en curso y los municipios con más tiempo en sequía desde 2003.
@@ -96,6 +98,8 @@ src/alerta_agua/
   pronostico.py   cadenas de Markov, referencias, métricas, validación y prueba
   sitio.py        JSON/CSV para la página
   feed.py         feed Atom con un resumen por reporte
+  imagen.py       imagen para compartir (og:image) con Pillow
+  fuentes/        Archivo (SIL OFL 1.1), para la imagen
 web/              página estática (index.html, estilo.css, app.js)
 tests/            pytest con datos sintéticos (sin red)
 docs/DISENO.md    decisiones, reglas de validación, modelo y limitaciones
@@ -118,3 +122,9 @@ GitHub desactiva los workflows programados después de 60 días sin actividad en
 ## Licencia
 
 MIT. Los datos pertenecen a sus fuentes (SMN-CONAGUA e INEGI). Este proyecto es independiente y no está afiliado a esas instituciones.
+
+Imágenes de `web/img/`, de Wikimedia Commons:
+- Presa El Palote: foto de Juan Carlos Fonseca Mata, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Versión reducida, con la misma licencia.
+- Presa La Boca: Unión Europea, imágenes Copernicus Sentinel-2, uso libre con atribución. Recortada.
+
+La tipografía Archivo se distribuye con la [SIL Open Font License 1.1](src/alerta_agua/fuentes/OFL.txt).
