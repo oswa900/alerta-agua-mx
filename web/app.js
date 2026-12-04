@@ -24,6 +24,7 @@ function leerColores() {
   color = {
     cat: [0, 1, 2, 3, 4, 5].map((i) => v(`--cat-${i}`)),
     prob: [0, 1, 2, 3, 4].map((i) => v(`--prob-${i}`)),
+    cambio: [0, 1, 2, 3, 4].map((i) => v(`--cambio-${i}`)),
     sinDato: v("--sin-dato"),
     superficie: v("--superficie"),
     texto: v("--texto"),
@@ -114,7 +115,32 @@ const mapa = L.map("mapa", { preferCanvas: true, zoomSnap: 0.25, minZoom: 4, max
 mapa.attributionControl.setPrefix(false).addAttribution("Sequía: SMN-CONAGUA · Límites: INEGI");
 const capasPorId = new Map();
 
+// Capa "cambio en un año": categoría en t contra la misma fecha del año anterior.
+const indicePorFecha = new Map(FECHAS.map((f, i) => [f, i]));
+function haceUnAnio(t) {
+  const f = FECHAS[t];
+  const anterior = `${Number(f.slice(0, 4)) - 1}${f.slice(4)}`;
+  if (indicePorFecha.has(anterior)) return indicePorFecha.get(anterior);
+  // 29 de febrero y fin de mes: la fecha válida más cercana antes de la marca de un año
+  let i = t;
+  while (i > 0 && FECHAS[i] > anterior) i--;
+  return FECHAS[i] <= anterior && aTiempo(anterior) - aTiempo(FECHAS[i]) < 20 * 864e5 ? i : null;
+}
+function cambioAnual(m, t) {
+  const t0 = haceUnAnio(t);
+  if (t0 === null) return null;
+  const a = categoriaEn(m, t0);
+  const b = categoriaEn(m, t);
+  return a === null || b === null ? null : { antes: a, ahora: b, t0 };
+}
+const pasoCambio = (d) => Math.max(-2, Math.min(2, d)) + 2; // 0 mejoró mucho … 4 empeoró mucho
+const capaConTiempo = () => estado.capa === "observado" || estado.capa === "cambio";
+
 function relleno(m) {
+  if (estado.capa === "cambio") {
+    const c = cambioAnual(m, estado.t);
+    return c === null ? color.sinDato : color.cambio[pasoCambio(c.ahora - c.antes)];
+  }
   if (estado.capa === "observado") {
     const c = categoriaEn(m, estado.t);
     return c === null ? color.sinDato : color.cat[c];
@@ -142,6 +168,12 @@ function contenidoTooltip(id) {
     const c = categoriaEn(m, estado.t);
     linea = c === null ? "Sin dato válido" : `${muestra(color.cat[c])} ${etiquetaCat(c)}`;
     linea += `<br><span style="color:var(--texto-2)">${fecha(FECHAS[estado.t])}</span>`;
+  } else if (estado.capa === "cambio") {
+    const c = cambioAnual(m, estado.t);
+    linea =
+      c === null
+        ? "Sin dato para comparar"
+        : `${fecha(FECHAS[c.t0])}: ${muestra(color.cat[c.antes])} ${CATS[c.antes]}<br>${fecha(FECHAS[estado.t])}: ${muestra(color.cat[c.ahora])} ${CATS[c.ahora]}`;
   } else {
     const h = horizonte();
     const p = probSequia(m, h);
@@ -175,6 +207,11 @@ function pintarLeyenda() {
   let html;
   if (estado.capa === "observado") {
     html = [0, 1, 2, 3, 4, 5].map((c) => `<span>${muestra(color.cat[c])}${etiquetaCat(c)}</span>`).join("");
+  } else if (estado.capa === "cambio") {
+    const nombres = ["Mejoró 2 o más categorías", "Mejoró 1", "Igual", "Empeoró 1", "Empeoró 2 o más"];
+    html =
+      `<span><b>Contra el ${fecha(FECHAS[haceUnAnio(estado.t)] ?? FECHAS[0])}:</b></span>` +
+      nombres.map((n, i) => `<span>${muestra(color.cambio[i])}${n}</span>`).join("");
   } else {
     const rangos = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"];
     html =
@@ -197,9 +234,10 @@ for (const h of publicados) {
 function ponerCapa(id) {
   estado.capa = id;
   for (const x of $("capas").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x.dataset.capa === id));
-  $("tiempo").hidden = estado.capa !== "observado";
+  $("tiempo").hidden = !capaConTiempo();
   detener();
-  if (estado.capa !== "observado") ponerFecha(ULTIMO);
+  if (!capaConTiempo()) ponerFecha(ULTIMO);
+  if (estado.capa === "cambio" && haceUnAnio(estado.t) === null) ponerFecha(ULTIMO);
   capa.setStyle(estilo);
   pintarLeyenda();
   guardarVista();
@@ -214,7 +252,7 @@ function guardarVista() {
   const q = new URLSearchParams();
   if (estado.seleccionado) q.set("m", estado.seleccionado);
   if (estado.capa !== "observado") q.set("capa", estado.capa);
-  if (estado.capa === "observado" && estado.t !== ULTIMO) q.set("fecha", FECHAS[estado.t]);
+  if (capaConTiempo() && estado.t !== ULTIMO) q.set("fecha", FECHAS[estado.t]);
   const texto = q.toString();
   history.replaceState(null, "", texto ? `#${texto}` : location.pathname + location.search);
 }
@@ -238,6 +276,7 @@ function ponerFecha(t) {
   deslizador.value = t;
   $("fecha-mapa").textContent = fecha(FECHAS[t]);
   capa.setStyle(estilo);
+  if (estado.capa === "cambio") pintarLeyenda();
 }
 function detener() {
   clearInterval(estado.animacion);
@@ -250,7 +289,7 @@ deslizador.addEventListener("input", () => ponerFecha(Number(deslizador.value)))
 deslizador.addEventListener("change", guardarVista);
 $("reproducir").addEventListener("click", () => {
   if (estado.animacion) return detener();
-  if (estado.t >= ULTIMO) ponerFecha(0);
+  if (estado.t >= ULTIMO) ponerFecha(estado.capa === "cambio" ? FECHAS.findIndex((_, t) => haceUnAnio(t) !== null) : 0);
   $("reproducir").innerHTML = icono("pausa");
   $("reproducir").setAttribute("aria-label", "Pausar");
   estado.animacion = setInterval(() => (estado.t >= ULTIMO ? detener() : ponerFecha(estado.t + 1)), 90);
@@ -763,8 +802,8 @@ pintarTablaSerie();
 pintarTodo();
 
 const vista = new URLSearchParams(location.hash.slice(1));
-if (publicados.some((h) => `h${h.horizonte}` === vista.get("capa"))) ponerCapa(vista.get("capa"));
-else if (FECHAS.includes(vista.get("fecha"))) ponerFecha(FECHAS.indexOf(vista.get("fecha")));
+if (vista.get("capa") === "cambio" || publicados.some((h) => `h${h.horizonte}` === vista.get("capa"))) ponerCapa(vista.get("capa"));
+if (capaConTiempo() && FECHAS.includes(vista.get("fecha"))) ponerFecha(FECHAS.indexOf(vista.get("fecha")));
 if (porId.has(vista.get("m"))) seleccionar(vista.get("m"), { volar: true });
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
