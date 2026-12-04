@@ -257,6 +257,44 @@ function guardarVista() {
   const texto = q.toString().replaceAll("%2C", ","); // las comas se leen igual y el enlace queda legible
   history.replaceState(null, "", texto ? `#${texto}` : location.pathname + location.search);
 }
+// ---------- Orientación: sección actual en el menú y botón para volver al mapa ----------
+const enlacesMenu = new Map(
+  [...document.querySelectorAll('.barra-enlaces a[href^="#"]')].map((a) => [a.getAttribute("href").slice(1), a]),
+);
+const destinos = [...enlacesMenu.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+function marcarSeccion() {
+  // La sección actual es la última cuyo título ya pasó bajo el menú fijo.
+  const limite = document.querySelector(".barra").getBoundingClientRect().bottom + 80;
+  let actual = destinos[0];
+  for (const d of destinos) if (d.offsetParent && d.getBoundingClientRect().top <= limite) actual = d; // offsetParent: omite secciones ocultas
+  // Al final de la página la última sección no alcanza a subir hasta el menú.
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) actual = destinos.filter((d) => d.offsetParent).at(-1);
+  for (const [id, a] of enlacesMenu) {
+    if (id !== actual.id) {
+      a.removeAttribute("aria-current");
+    } else if (a.getAttribute("aria-current") !== "location") {
+      a.setAttribute("aria-current", "location");
+      // En celular el menú se desliza para que la sección actual quede a la vista.
+      const lista = a.closest("ul");
+      lista.scrollLeft = a.offsetLeft - (lista.clientWidth - a.offsetWidth) / 2;
+    }
+  }
+  $("volver-mapa").hidden = $("mapa-seccion").getBoundingClientRect().bottom > 0;
+}
+let pendiente = false;
+addEventListener(
+  "scroll",
+  () => {
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(() => {
+      pendiente = false;
+      marcarSeccion();
+    });
+  },
+  { passive: true },
+);
+
 $("copiar-enlace").addEventListener("click", async () => {
   guardarVista();
   try {
@@ -437,8 +475,8 @@ function pintarDetalle(m) {
     <div id="franja"></div>
     ${pronosticos ? `<h3>Pronóstico</h3>${pronosticos}` : ""}
     <div class="detalle-acciones">
-      <button type="button" class="boton" id="descargar-municipio">Descargar su historia (CSV)</button>
-      <button type="button" class="boton" id="comparar-este">Comparar con otros</button>
+      <button type="button" class="boton" id="descargar-municipio">${icono("descarga")}Descargar su historia (CSV)</button>
+      <button type="button" class="boton" id="comparar-este">${icono("comparar")}Comparar con otros</button>
     </div>`;
   $("descargar-municipio").addEventListener("click", () => descargarHistoria(m));
   $("comparar-este").addEventListener("click", () => {
@@ -608,15 +646,15 @@ for (const fig of document.querySelectorAll(".foto")) {
   dato.innerHTML = `${muestra(c === null ? color.sinDato : color.cat[c])} En el reporte del ${fecha(FECHAS[t])}, ${escapar(m.n)} estaba en ${nombre}. `;
   const boton = document.createElement("button");
   boton.type = "button";
-  boton.className = "enlace-boton";
-  boton.textContent = `Ver ${m.n} en el mapa ese día`;
+  boton.className = "boton";
+  boton.innerHTML = `${icono("mapa")}Ver ${escapar(m.n)} en el mapa ese día`;
   boton.addEventListener("click", () => {
     if (estado.capa !== "observado") ponerCapa("observado");
     ponerFecha(t);
     $("mapa").scrollIntoView({ behavior: sinMovimiento.matches ? "auto" : "smooth", block: "center" });
     seleccionar(m.id, { volar: true });
   });
-  dato.append(boton);
+  dato.after(boton);
 }
 
 // ---------- Serie: área apilada de % de población por categoría (país o entidad) ----------
@@ -787,7 +825,7 @@ function pintarRachas() {
       (res.rachas.length
         ? res.rachas
             .map(
-              (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span class="sub">${escapar(r.entidad)}</span></td>
+              (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td><span class="ir-mapa">${icono("ubicacion")}${escapar(r.nombre)}</span><br><span class="sub">${escapar(r.entidad)}</span></td>
             <td>${fecha(r.desde)}</td><td class="num">${numero.format(r.reportes)}</td><td>${insigniaCat(r.categoria)}</td></tr>`,
             )
             .join("")
@@ -804,7 +842,7 @@ function pintarRachas() {
     `<thead><tr><th>Municipio</th><th class="num">Tiempo en sequía</th><th>La más larga</th><th>Hoy</th></tr></thead><tbody>` +
     historico
       .map(
-        ({ m, fraccion, largo }) => `<tr class="clicable" data-id="${m.id}" tabindex="0"><td>${escapar(m.n)}<br><span class="sub">${escapar(m.e)}</span></td>
+        ({ m, fraccion, largo }) => `<tr class="clicable" data-id="${m.id}" tabindex="0"><td><span class="ir-mapa">${icono("ubicacion")}${escapar(m.n)}</span><br><span class="sub">${escapar(m.e)}</span></td>
           <td class="num">${porcentaje(100 * fraccion, 0)}</td>
           <td>${anios(largo.dias)}<br><span class="sub">${fecha(FECHAS[largo.desde])} a ${fecha(FECHAS[largo.hasta])}</span></td>
           <td>${insigniaCat(categoriaEn(m, ULTIMO))}</td></tr>`,
@@ -850,7 +888,7 @@ function pintarCambios() {
       const items = lista
         .slice(0, MAX_CAMBIOS)
         .map(
-          ({ m, a, b }) => `<li><button type="button" class="enlace-boton" data-id="${m.id}">${escapar(m.n)}</button>
+          ({ m, a, b }) => `<li><button type="button" class="ir-mapa" data-id="${m.id}" title="Ver en el mapa">${icono("ubicacion")}${escapar(m.n)}</button>
             <span class="sub">${escapar(m.e)}. De ${CATS[a] === "Sin sequía" ? "sin sequía" : CATS[a]} a ${CATS[b] === "Sin sequía" ? "sin sequía" : CATS[b]}</span></li>`,
         )
         .join("");
@@ -898,7 +936,7 @@ function pintarAlerta() {
       .map(({ m, c, p }) => {
         const celda = (v) =>
           v === null ? "–" : `<span class="prob-celda"><i style="width:${Math.round(v * 60)}px;background:${color.prob[binProb(v)]}"></i>${Math.round(v * 100)}%</span>`;
-        return `<tr class="clicable" data-id="${m.id}" tabindex="0"><td>${escapar(m.n)}<br><span class="sub">${escapar(m.e)}</span></td>
+        return `<tr class="clicable" data-id="${m.id}" tabindex="0"><td><span class="ir-mapa">${icono("ubicacion")}${escapar(m.n)}</span><br><span class="sub">${escapar(m.e)}</span></td>
           <td><span class="insignia" style="font-weight:400;font-size:15px">${muestra(color.cat[c])}${c === 0 ? "Sin sequía" : CATS[c]}</span></td>
           <td class="num">${m.p === null ? "–" : numero.format(m.p)}</td><td class="num">${celda(p)}</td>
           ${otros.map((o) => `<td class="num">${celda(probSequia(m, o))}</td>`).join("")}</tr>`;
@@ -1016,6 +1054,7 @@ if (capaConTiempo() && FECHAS.includes(vista.get("fecha"))) ponerFecha(FECHAS.in
 comparados = (vista.get("comparar") ?? "").split(",").filter((id) => porId.has(id)).slice(0, MAX_COMPARAR);
 pintarComparacion();
 if (porId.has(vista.get("m"))) seleccionar(vista.get("m"), { volar: true });
+marcarSeccion();
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   leerColores();
