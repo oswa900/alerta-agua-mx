@@ -15,6 +15,17 @@ El Monitor de Sequía de México se publica dos veces al mes como una hoja de c�
 2. **¿Mi municipio está en sequía? ¿Desde cuándo? ¿Es normal?** Buscador y botón de «mi ubicación», categoría actual, racha en curso y una franja con toda su historia desde 2003.
 3. **¿Qué tan probable es que siga o entre en sequía?** Probabilidad de cada categoría a ~1 y ~3 meses. Solo se publica si le gana a referencias simples en un periodo que el modelo no vio.
 
+## Qué tiene la página
+
+- **Mapa municipal** con línea de tiempo desde 2003 (se puede reproducir) y capas de probabilidad a ~1 y ~3 meses.
+- **Panel por municipio:** categoría actual, racha, si es normal para la época, historia completa, pronóstico y descarga de su historia en CSV. Se llega por búsqueda, por clic o con «Mi ubicación».
+- **Alerta temprana:** municipios que hoy no están en sequía, ordenados por probabilidad de entrar, y cuánta gente se espera que entre.
+- **Historia por entidad:** la gráfica de población por categoría para todo el país o para cualquier estado, con su pico histórico.
+- **Tablas por entidad y por organismo de cuenca**, y las sequías más largas en curso.
+- **Evaluación del pronóstico** con su diagrama de calibración: si dice 30%, ¿ocurre cerca de 30% de las veces?
+- **Enlaces que guardan la vista** (municipio, capa y fecha), p. ej. `#m=19039&fecha=2011-04-30`.
+- Aviso en el encabezado si el SMN lleva más de 25 días sin publicar.
+
 ## Estado
 
 Funciona con datos reales: descarga, validación, cruce con INEGI, KPIs, pronóstico, página y actualización diaria con GitHub Actions.
@@ -54,7 +65,7 @@ descargar ──> validar ──> cruzar con INEGI ──> KPIs (DuckDB = pandas
 - **Validación con motivos.** Cada fila o celda rechazada queda en `rechazos.csv` con su motivo: clave inconsistente o duplicada, o categoría desconocida. Si se rechaza más de 1% de las celdas, el proceso se detiene, porque probablemente el archivo cambió de formato. Las reglas están en [docs/DISENO.md](docs/DISENO.md#validacion).
 - **KPIs verificados.** Las agregaciones se calculan en SQL con DuckDB (`src/alerta_agua/sql/`) y otra vez en pandas. Si no coinciden, el proceso se detiene.
 - **Pronóstico honesto.** Hay cinco cadenas de Markov candidatas, de la más simple a la más detallada. Se elige una en una ventana de validación (2022-2024) y se prueba en otra posterior (2024-2026) contra persistencia y climatología, entrenando siempre solo con lo que se sabía en cada fecha. Una prueba automática verifica que no haya fuga de información.
-- **Página sin servidor.** HTML, CSS y JS sin paso de build; Leaflet desde CDN con SRI. Incluye mapa con línea de tiempo animable, capas de probabilidad, búsqueda, geolocalización y enlaces directos (`#m=26048`). Tiene modo oscuro y una paleta validada para daltonismo.
+- **Página sin servidor.** HTML, CSS y JS sin paso de build; Leaflet desde CDN con SRI. Tipografía Atkinson Hyperlegible, modo oscuro, paletas validadas para daltonismo, controles de 44 px, foco visible para teclado y sin animaciones si el sistema pide reducir movimiento.
 
 ## Uso local
 
