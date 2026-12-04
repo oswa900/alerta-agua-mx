@@ -54,6 +54,8 @@ def atom(monitor: Monitor, municipios: pd.DataFrame, n: int = 12) -> str:
     base = config.URL_SITIO
     xml = [
         '<?xml version="1.0" encoding="utf-8"?>',
+        # Sin esto el navegador muestra el XML en crudo a quien abre el enlace desde la página.
+        '<?xml-stylesheet type="text/css" href="feed.css"?>',
         '<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="es-MX">',
         "<title>Alerta de Agua MX: reportes de sequía</title>",
         f'<link href="{base}"/>',
@@ -71,7 +73,8 @@ def atom(monitor: Monitor, municipios: pd.DataFrame, n: int = 12) -> str:
             f'<link href="{escape(enlace)}"/>',
             f"<id>{base}reporte/{e['fecha']}</id>",
             f"<updated>{e['fecha']}T00:00:00Z</updated>",
-            f'<content type="html">{escape(contenido)}</content>',
+            # xhtml en lugar de html escapado: así la hoja de estilo ve párrafos de verdad.
+            f'<content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml">{contenido}</div></content>',
             "</entry>",
         ]
     xml.append("</feed>")

@@ -96,3 +96,5 @@ def test_feed_atom(crudo, inegi, tmp_path, carpeta_inegi):
     entradas = raiz.findall("a:entry", ns)
     assert len(entradas) == 5
     assert entradas[0].find("a:id", ns).text.endswith("reporte/2014-12-31")
+    parrafos = entradas[0].findall("a:content/{http://www.w3.org/1999/xhtml}div/{http://www.w3.org/1999/xhtml}p", ns)
+    assert parrafos[0].text.startswith("3 de 4 municipios")
