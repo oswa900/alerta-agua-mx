@@ -72,6 +72,7 @@ def test_construir_sitio(crudo, inegi, tmp_path, carpeta_inegi):
     assert res["nacional"]["poblacion_sequia"] == 1200
     assert res["nacional"]["municipios_por_categoria"] == [1, 0, 1, 1, 1, 0]
     assert res["rachas"][0]["reportes"] == 36
+    assert res["atrasado"] and res["dias_desde_reporte"] > 365  # la prueba usa datos de 2014
     assert np.isclose(sum(s[-1] for s in res["serie"]["pct_poblacion"]), 100)
 
     csv = (destino / "datos" / "sequia_municipal.csv").read_text(encoding="utf-8").splitlines()

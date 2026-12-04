@@ -90,6 +90,10 @@ function pintarEncabezado() {
   const c = res.cambios;
   const generado = new Date(res.generado_utc).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
   $("sello").textContent = `Reporte del SMN al ${fecha(res.ultima_fecha)}`;
+  if (res.atrasado) {
+    $("sello").classList.add("atrasado");
+    $("sello").textContent += `. El SMN no ha publicado un reporte nuevo en ${numero.format(res.dias_desde_reporte)} días; las cifras pueden no reflejar la situación actual.`;
+  }
   $("meta").textContent = `Datos procesados el ${generado}.`;
   $("kpi-pob").textContent = personas(n.poblacion_sequia);
   $("kpi-pob-nota").textContent = `${porcentaje((100 * n.poblacion_sequia) / n.poblacion)} de la población (D1–D4)`;

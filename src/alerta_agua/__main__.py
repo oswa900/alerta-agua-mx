@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 from . import config, descarga, geo, kpis, pronostico, sequia, sitio
@@ -19,6 +20,9 @@ def procesar(cache: Path, salida: Path) -> None:
     xlsx = cache / "MunicipiosSequia.xlsx"
     monitor = sequia.leer_monitor(xlsx)
     r = monitor.resumen
+    atraso = (date.today() - monitor.fechas[-1].date()).days
+    if atraso > config.DIAS_ATRASO_AVISO:
+        print(f"AVISO: el último reporte del SMN tiene {atraso} días; la página lo indicará")
     print(f"Validación: {r['municipios_validos']} municipios, {r['fechas']} reportes "
           f"({r['primera_fecha']} a {r['ultima_fecha']}), {r['celdas_rechazadas']} celdas rechazadas, "
           f"{r['filas_rechazadas']} filas rechazadas")

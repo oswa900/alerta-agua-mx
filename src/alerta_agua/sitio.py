@@ -70,8 +70,12 @@ def resumen(monitor: Monitor, municipios: pd.DataFrame, indicadores: dict, cambi
         if rachas[i] > 0
     ]
     total = serie["poblacion"].replace(0, np.nan)
+    ahora = datetime.now(timezone.utc)
+    atraso = (ahora.date() - monitor.fechas[-1].date()).days
     return {
-        "generado_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generado_utc": ahora.isoformat(timespec="seconds"),
+        "dias_desde_reporte": atraso,
+        "atrasado": atraso > config.DIAS_ATRASO_AVISO,
         "fuente": {**meta_fuente, "pagina": config.PAGINA_MONITOR},
         "categorias": config.CATEGORIAS,
         "nombres_categoria": config.NOMBRES_CATEGORIA,
