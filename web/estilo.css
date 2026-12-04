@@ -164,7 +164,7 @@ button, input, select { font: inherit; }
 #detalle:empty { display: none; }
 .detalle-nombre { font-size: 28px; font-stretch: 112%; }
 .detalle-sub { color: var(--tinta-2); font-size: 15px; margin: 6px 0 14px; }
-.insignia { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; margin: 0; }
+.insignia { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 700; font-size: 17px; margin: 0; }
 .insignia .muestra { width: 14px; height: 14px; }
 .dato { font-size: 15px; margin: 8px 0; }
 #detalle h3 { font-size: 15px; margin: 20px 0 8px; }
@@ -188,7 +188,7 @@ button, input, select { font: inherit; }
 .lista-cambios li { padding: 7px 0; }
 .lista-cambios .enlace-boton { font-size: 16px; font-weight: 700; min-height: 32px; text-align: left; }
 .lista-cambios .sub { display: block; }
-#alerta .segmentado, #agrupar { margin-bottom: 14px; }
+#alerta .segmentado, #agrupar, #rachas-modo { margin-bottom: 14px; }
 #alerta .tabla-desplazable { max-width: 880px; }
 
 /* Serie */

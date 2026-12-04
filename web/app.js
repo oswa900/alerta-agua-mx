@@ -329,6 +329,32 @@ function descargarHistoria(m) {
   URL.revokeObjectURL(enlace.href);
 }
 
+// Antes de 2014 hay un reporte al mes y después dos, así que contar reportes sobrepesaría
+// los años recientes: cada reporte vale los días hasta el siguiente.
+const DIAS = FECHAS.map((f, i) => (i < ULTIMO ? (aTiempo(FECHAS[i + 1]) - aTiempo(f)) / 864e5 : 15));
+function tiempoEnSequia(m) {
+  let total = 0;
+  let seco = 0;
+  let largo = { dias: 0, desde: -1, hasta: -1 };
+  let actual = { dias: 0, desde: -1 };
+  for (let t = 0; t <= ULTIMO; t++) {
+    const c = categoriaEn(m, t);
+    if (c !== null) total += DIAS[t];
+    if (c !== null && c >= UMBRAL) {
+      seco += DIAS[t];
+      if (actual.desde < 0) actual = { dias: 0, desde: t };
+      actual.dias += DIAS[t];
+      if (actual.dias > largo.dias) largo = { dias: actual.dias, desde: actual.desde, hasta: t };
+    } else actual = { dias: 0, desde: -1 };
+  }
+  return { fraccion: total ? seco / total : 0, largo };
+}
+function anios(dias) {
+  const meses = Math.max(1, Math.round(dias / 30.44));
+  if (meses < 24) return meses === 1 ? "1 mes" : `${meses} meses`;
+  return `${(dias / 365.25).toLocaleString("es-MX", { maximumFractionDigits: 1 })} años`;
+}
+
 function racha(m) {
   let n = 0;
   for (let t = ULTIMO; t >= 0 && m.h[t] !== "-" && Number(m.h[t]) >= UMBRAL; t--) n++;
@@ -374,8 +400,7 @@ function indiceEnX(px, ancho) {
 function pintarDetalle(m) {
   const c = categoriaEn(m, ULTIMO);
   const r = racha(m);
-  const validos = [...m.h].filter((x) => x !== "-");
-  const enSequia = validos.filter((x) => Number(x) >= UMBRAL).length;
+  const historia = tiempoEnSequia(m);
   let situacion;
   if (r > 0) {
     situacion = `En sequía desde el <strong>${fecha(FECHAS[ULTIMO - r + 1])}</strong> (${r} reportes seguidos).`;
@@ -403,7 +428,9 @@ function pintarDetalle(m) {
     <p class="detalle-sub">${escapar(m.e)}, cuenca ${escapar(m.o)}.<br>${pob}</p>
     <p class="insignia">${muestra(c === null ? color.sinDato : color.cat[c])}${c === null ? "Sin dato válido" : etiquetaCat(c)}</p>
     <p class="dato">${situacion}</p>
-    <p class="dato">En sequía en <strong>${porcentaje((100 * enSequia) / Math.max(1, validos.length), 0)}</strong> de los reportes desde 2003.</p>
+    <p class="dato">En sequía el <strong>${porcentaje(100 * historia.fraccion, 0)}</strong> del tiempo desde 2003${
+      historia.largo.dias ? `; la más larga duró ${anios(historia.largo.dias)} (${fecha(FECHAS[historia.largo.desde])} a ${fecha(FECHAS[historia.largo.hasta])})` : ""
+    }.</p>
     <p class="dato">${contextoEstacional(m)}</p>
     <h3>Historia, ${FECHAS[0].slice(0, 4)}–${FECHAS[ULTIMO].slice(0, 4)}</h3>
     <div id="franja"></div>
@@ -638,17 +665,51 @@ function pintarTablas() {
       .join("") +
     "</tbody>";
 
+  pintarRachas();
+}
+
+let modoRachas = "curso";
+let historico;
+$("rachas-modo").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  modoRachas = b.dataset.modo;
+  for (const x of $("rachas-modo").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+  pintarRachas();
+});
+const insigniaCat = (c) =>
+  c === null ? "–" : `<span class="insignia" style="font-weight:400;font-size:14px">${muestra(color.cat[c])}${CATS[c]}</span>`;
+function pintarRachas() {
+  if (modoRachas === "curso") {
+    $("rachas-lead").textContent = "Municipios que llevan más tiempo seguido en sequía (D1 o peor) hasta el último reporte. Haz clic en uno para verlo en el mapa.";
+    $("tabla-rachas").innerHTML =
+      `<thead><tr><th>Municipio</th><th>En sequía desde</th><th class="num">Reportes seguidos</th><th>Hoy</th></tr></thead><tbody>` +
+      (res.rachas.length
+        ? res.rachas
+            .map(
+              (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span class="sub">${escapar(r.entidad)}</span></td>
+            <td>${fecha(r.desde)}</td><td class="num">${numero.format(r.reportes)}</td><td>${insigniaCat(r.categoria)}</td></tr>`,
+            )
+            .join("")
+        : `<tr><td colspan="4">Ningún municipio está en sequía en el último reporte.</td></tr>`) +
+      "</tbody>";
+    return;
+  }
+  historico ??= mun.municipios
+    .map((m) => ({ m, ...tiempoEnSequia(m) }))
+    .sort((a, b) => b.fraccion - a.fraccion || (b.m.p ?? 0) - (a.m.p ?? 0))
+    .slice(0, 20);
+  $("rachas-lead").textContent = `Municipios que han pasado más tiempo en sequía (D1 o peor) desde ${FECHAS[0].slice(0, 4)}, con su sequía más larga. Haz clic en uno para verlo en el mapa.`;
   $("tabla-rachas").innerHTML =
-    `<thead><tr><th>Municipio</th><th>En sequía desde</th><th class="num">Reportes seguidos</th><th>Hoy</th></tr></thead><tbody>` +
-    (res.rachas.length
-      ? res.rachas
-          .map(
-            (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span class="sub">${escapar(r.entidad)}</span></td>
-          <td>${fecha(r.desde)}</td><td class="num">${numero.format(r.reportes)}</td>
-          <td><span class="insignia" style="font-weight:400;font-size:14px">${muestra(color.cat[r.categoria])}${CATS[r.categoria]}</span></td></tr>`,
-          )
-          .join("")
-      : `<tr><td colspan="4">Ningún municipio está en sequía en el último reporte.</td></tr>`) +
+    `<thead><tr><th>Municipio</th><th class="num">Tiempo en sequía</th><th>La más larga</th><th>Hoy</th></tr></thead><tbody>` +
+    historico
+      .map(
+        ({ m, fraccion, largo }) => `<tr class="clicable" data-id="${m.id}" tabindex="0"><td>${escapar(m.n)}<br><span class="sub">${escapar(m.e)}</span></td>
+          <td class="num">${porcentaje(100 * fraccion, 0)}</td>
+          <td>${anios(largo.dias)}<br><span class="sub">${fecha(FECHAS[largo.desde])} a ${fecha(FECHAS[largo.hasta])}</span></td>
+          <td>${insigniaCat(categoriaEn(m, ULTIMO))}</td></tr>`,
+      )
+      .join("") +
     "</tbody>";
 }
 function irAMunicipio(e) {
