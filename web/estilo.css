@@ -112,6 +112,7 @@ button, input { font: inherit; }
 .seccion-cabeza h2 { font-size: 26px; }
 .seccion-cabeza p { margin: 8px 0 0; color: var(--texto-2); font-size: 15px; max-width: 78ch; }
 .dos-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+.dos-columnas > div { min-width: 0; }
 
 /* Controles */
 .controles { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 14px; }
@@ -233,6 +234,11 @@ tbody tr.clicable:hover { background: var(--superficie); }
   .kpi + .kpi { border-top: 1px solid var(--reticula); }
   .cabecera { padding-top: 36px; }
   .tarjetas { grid-template-columns: 1fr; }
+  .segmentado { display: flex; width: 100%; }
+  .segmentado button { flex: 1; padding: 0 8px; font-size: 14px; line-height: 1.2; }
+  .selector { flex-wrap: wrap; width: 100%; }
+  .selector select { width: 100%; max-width: 100%; }
+  .tiempo { min-width: 0; width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
