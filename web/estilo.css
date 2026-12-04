@@ -170,10 +170,17 @@ button, input, select { font: inherit; }
 #detalle h3 { font-size: 15px; margin: 20px 0 8px; }
 .franja { width: 100%; height: 46px; display: block; cursor: crosshair; }
 .franja text { font-size: 11px; fill: var(--tinta-2); }
+.detalle-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.comparar-buscar { max-width: 520px; margin: 0 0 22px; }
+.comparado { padding: 14px 0; }
+.comparado + .comparado { border-top: 1px solid var(--linea); }
+.comparado-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.comparado-cabeza p { margin: 0; font-size: 17px; }
+.comparado-franja { margin: 8px 0 4px; }
+.comparado > .sub { margin: 4px 0 0; }
 .barra-prob { display: flex; gap: 2px; height: 12px; border-radius: 2px; overflow: hidden; margin: 6px 0 6px; }
 .barra-prob span { display: block; height: 100%; }
 .prob-texto { font-size: 15px; margin: 0 0 12px; }
-#descargar-municipio { margin-top: 6px; }
 
 /* Secciones */
 .seccion { padding: 56px 0 8px; }

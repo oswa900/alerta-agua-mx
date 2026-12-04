@@ -253,7 +253,8 @@ function guardarVista() {
   if (estado.seleccionado) q.set("m", estado.seleccionado);
   if (estado.capa !== "observado") q.set("capa", estado.capa);
   if (capaConTiempo() && estado.t !== ULTIMO) q.set("fecha", FECHAS[estado.t]);
-  const texto = q.toString();
+  if (comparados.length) q.set("comparar", comparados.join(","));
+  const texto = q.toString().replaceAll("%2C", ","); // las comas se leen igual y el enlace queda legible
   history.replaceState(null, "", texto ? `#${texto}` : location.pathname + location.search);
 }
 $("copiar-enlace").addEventListener("click", async () => {
@@ -435,16 +436,26 @@ function pintarDetalle(m) {
     <h3>Historia, ${FECHAS[0].slice(0, 4)}–${FECHAS[ULTIMO].slice(0, 4)}</h3>
     <div id="franja"></div>
     ${pronosticos ? `<h3>Pronóstico</h3>${pronosticos}` : ""}
-    <button type="button" class="boton" id="descargar-municipio">Descargar su historia (CSV)</button>`;
+    <div class="detalle-acciones">
+      <button type="button" class="boton" id="descargar-municipio">Descargar su historia (CSV)</button>
+      <button type="button" class="boton" id="comparar-este">Comparar con otros</button>
+    </div>`;
   $("descargar-municipio").addEventListener("click", () => descargarHistoria(m));
-  const contenedor = $("franja");
+  $("comparar-este").addEventListener("click", () => {
+    agregarComparacion(m.id);
+    $("t-comparar").scrollIntoView({ behavior: sinMovimiento.matches ? "auto" : "smooth" });
+  });
+  montarFranja($("franja"), m);
+}
+
+function montarFranja(contenedor, m) {
   const ancho = Math.max(220, contenedor.clientWidth);
   contenedor.innerHTML = franja(m, ancho);
   const svg = contenedor.querySelector("svg");
   svg.addEventListener("mousemove", (e) => {
     const i = indiceEnX(e.offsetX, ancho);
     const ci = categoriaEn(m, i);
-    mostrarTip(`<strong>${fecha(FECHAS[i])}</strong>${ci === null ? "Sin dato" : `${muestra(color.cat[ci])} ${etiquetaCat(ci)}`}`, e.clientX, e.clientY);
+    mostrarTip(`<strong>${escapar(m.n)}, ${fecha(FECHAS[i])}</strong>${ci === null ? "Sin dato" : `${muestra(color.cat[ci])} ${etiquetaCat(ci)}`}`, e.clientX, e.clientY);
   });
   svg.addEventListener("mouseleave", ocultarTip);
 }
@@ -474,11 +485,15 @@ $("lista-municipios").innerHTML = mun.municipios
     return `<option value="${escapar(etiqueta)}"></option>`;
   })
   .join("");
+function buscarId(texto) {
+  const q = texto.trim().toLowerCase();
+  if (!q) return null;
+  if (porEtiqueta.has(q)) return porEtiqueta.get(q);
+  for (const [k, v] of porEtiqueta) if (k.startsWith(q)) return v;
+  return null;
+}
 function buscar() {
-  const q = $("buscador").value.trim().toLowerCase();
-  if (!q) return;
-  let id = porEtiqueta.get(q);
-  if (!id) for (const [k, v] of porEtiqueta) if (k.startsWith(q)) { id = v; break; }
+  const id = buscarId($("buscador").value);
   if (id) seleccionar(id, { volar: true });
 }
 $("buscador").addEventListener("change", buscar);
@@ -517,6 +532,68 @@ $("ubicacion").addEventListener("click", () => {
     () => decir("No se pudo obtener la ubicación (permiso denegado o sin señal)."),
     { enableHighAccuracy: false, timeout: 10000 },
   );
+});
+
+// ---------- Comparar municipios ----------
+const MAX_COMPARAR = 4;
+let comparados = [];
+function agregarComparacion(id) {
+  const aviso = $("comparar-aviso");
+  aviso.hidden = true;
+  if (comparados.includes(id)) return;
+  if (comparados.length >= MAX_COMPARAR) {
+    aviso.textContent = `Caben ${MAX_COMPARAR} municipios. Quita uno para agregar otro.`;
+    aviso.hidden = false;
+    return;
+  }
+  comparados.push(id);
+  pintarComparacion();
+  guardarVista();
+}
+function pintarComparacion() {
+  const nodo = $("comparacion");
+  if (!comparados.length) {
+    nodo.innerHTML = `<p class="sub">Todavía no hay municipios. Escribe uno arriba o abre uno en el mapa y elige «Comparar con otros».</p>`;
+    return;
+  }
+  nodo.innerHTML = comparados
+    .map((id) => {
+      const m = porId.get(id);
+      const { fraccion, largo } = tiempoEnSequia(m);
+      const c = categoriaEn(m, ULTIMO);
+      return `<div class="comparado">
+        <div class="comparado-cabeza">
+          <p><strong>${escapar(m.n)}</strong> <span class="sub">${escapar(m.e)}</span></p>
+          <button type="button" class="boton-icono quitar" data-id="${id}" aria-label="Quitar ${escapar(m.n)} de la comparación">${icono("no")}</button>
+        </div>
+        <div class="comparado-franja" data-id="${id}"></div>
+        <p class="sub">Hoy: ${c === null ? "sin dato" : c === 0 ? "sin sequía" : `${NOMBRES[c].toLowerCase()} (${CATS[c]})`}. En sequía el ${porcentaje(100 * fraccion, 0)} del tiempo${
+          largo.dias ? `; la más larga duró ${anios(largo.dias)}, hasta el ${fecha(FECHAS[largo.hasta])}` : ""
+        }.</p>
+      </div>`;
+    })
+    .join("");
+  for (const f of nodo.querySelectorAll(".comparado-franja")) montarFranja(f, porId.get(f.dataset.id));
+}
+function agregarDesdeBuscador() {
+  const id = buscarId($("comparar-buscador").value);
+  if (!id) {
+    $("comparar-aviso").textContent = "No encontré ese municipio. Elige uno de la lista.";
+    $("comparar-aviso").hidden = false;
+    return;
+  }
+  $("comparar-buscador").value = "";
+  agregarComparacion(id);
+}
+$("comparar-agregar").addEventListener("click", agregarDesdeBuscador);
+$("comparar-buscador").addEventListener("keydown", (e) => e.key === "Enter" && agregarDesdeBuscador());
+$("comparacion").addEventListener("click", (e) => {
+  const b = e.target.closest("button.quitar");
+  if (!b) return;
+  comparados = comparados.filter((x) => x !== b.dataset.id);
+  pintarComparacion();
+  guardarVista();
+  $("comparar-buscador").focus();
 });
 
 // ---------- Serie: área apilada de % de población por categoría (país o entidad) ----------
@@ -902,6 +979,7 @@ function pintarTodo() {
   pintarAlerta();
   pintarEvaluacion();
   if (estado.seleccionado) pintarDetalle(porId.get(estado.seleccionado));
+  pintarComparacion();
 }
 pintarEncabezado();
 pintarCambios();
@@ -912,6 +990,8 @@ pintarTodo();
 const vista = new URLSearchParams(location.hash.slice(1));
 if (vista.get("capa") === "cambio" || publicados.some((h) => `h${h.horizonte}` === vista.get("capa"))) ponerCapa(vista.get("capa"));
 if (capaConTiempo() && FECHAS.includes(vista.get("fecha"))) ponerFecha(FECHAS.indexOf(vista.get("fecha")));
+comparados = (vista.get("comparar") ?? "").split(",").filter((id) => porId.has(id)).slice(0, MAX_COMPARAR);
+pintarComparacion();
 if (porId.has(vista.get("m"))) seleccionar(vista.get("m"), { volar: true });
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -921,5 +1001,8 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
 let espera;
 new ResizeObserver(() => {
   clearTimeout(espera);
-  espera = setTimeout(pintarSerie, 120);
+  espera = setTimeout(() => {
+    pintarSerie();
+    pintarComparacion();
+  }, 120);
 }).observe($("grafica"));
