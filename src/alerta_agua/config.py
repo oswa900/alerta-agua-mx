@@ -33,6 +33,9 @@ SIN_DATO = -1  # celda rechazada en la validación
 UMBRAL_SEQUIA = 2  # D1 o peor
 UMBRAL_SEVERA = 3  # D2 o peor
 
+# El SMN publica cada ~15 días; con más de este atraso la página avisa.
+DIAS_ATRASO_AVISO = 25
+
 # Si se rechaza más de esta fracción de celdas, el archivo probablemente cambió de formato.
 MAX_FRACCION_RECHAZO = 0.01
 

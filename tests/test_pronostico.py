@@ -17,6 +17,14 @@ def test_brier_del_evento_sequia():
     assert p.brier_sequia(prob, np.array([0])) == pytest.approx(0)
 
 
+def test_calibracion_agrupa_por_probabilidad_pronosticada():
+    prob = np.zeros((4, 6))
+    prob[:2, 0] = 1  # 0% de sequía, y no la hubo
+    prob[2:, 2] = 1  # 100% de sequía; la hubo una de dos veces
+    tramos = p.calibracion(prob, np.array([0, 0, 2, 0]))
+    assert [(t["pronosticada"], t["observada"], t["casos"]) for t in tramos] == [(0, 0, 2), (1, 0.5, 2)]
+
+
 @pytest.fixture(scope="module")
 def monitor():
     return monitor_markov()
