@@ -17,14 +17,17 @@ El Monitor de Sequía de México se publica dos veces al mes como una hoja de c�
 
 ## Qué tiene la página
 
-- **Mapa municipal** con línea de tiempo desde 2003 (se puede reproducir) y capas de probabilidad a ~1 y ~3 meses.
-- **Panel por municipio:** categoría actual, racha, si es normal para la época, historia completa, pronóstico y descarga de su historia en CSV. Se llega por búsqueda, por clic o con «Mi ubicación».
+- **El mapa abre la página**, con el dato principal del último reporte como titular. Tiene línea de tiempo desde 2003 (se puede reproducir), una capa de cambio en un año y capas de probabilidad a ~1 y ~3 meses.
+- **Panel por municipio:** categoría actual, racha, tiempo en sequía desde 2003, su sequía más larga, si es normal para la época, historia completa, pronóstico y descarga de su historia en CSV. Se llega por búsqueda, por clic o con «Mi ubicación».
+- **Qué cambió desde el reporte anterior:** municipios que entraron a sequía, que empeoraron y que salieron, los más poblados primero.
+- **Feed Atom** (`feed.xml`) con un resumen de cada reporte, para seguir el monitor desde un lector de feeds.
+- **Comparar municipios:** hasta cuatro historias alineadas en el tiempo.
 - **Alerta temprana:** municipios que hoy no están en sequía, ordenados por probabilidad de entrar, y cuánta gente se espera que entre.
 - **Historia por entidad:** la gráfica de población por categoría para todo el país o para cualquier estado, con su pico histórico.
-- **Tablas por entidad y por organismo de cuenca**, y las sequías más largas en curso.
+- **Tablas por entidad y por organismo de cuenca**, las sequías más largas en curso y los municipios con más tiempo en sequía desde 2003.
 - **Evaluación del pronóstico** con su diagrama de calibración: si dice 30%, ¿ocurre cerca de 30% de las veces?
-- **Enlaces que guardan la vista** (municipio, capa y fecha), p. ej. `#m=19039&fecha=2011-04-30`.
-- Aviso en el encabezado si el SMN lleva más de 25 días sin publicar.
+- **Enlaces que guardan la vista** (municipio, capa, fecha y comparación), p. ej. `#m=19039&fecha=2011-04-30` o `#comparar=19039,26030`.
+- Aviso junto al titular si el SMN lleva más de 25 días sin publicar.
 
 ## Estado
 
@@ -92,6 +95,7 @@ src/alerta_agua/
   kpis.py, sql/   indicadores (DuckDB + verificación en pandas), cambios y rachas
   pronostico.py   cadenas de Markov, referencias, métricas, validación y prueba
   sitio.py        JSON/CSV para la página
+  feed.py         feed Atom con un resumen por reporte
 web/              página estática (index.html, estilo.css, app.js)
 tests/            pytest con datos sintéticos (sin red)
 docs/DISENO.md    decisiones, reglas de validación, modelo y limitaciones
