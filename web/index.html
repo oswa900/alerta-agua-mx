@@ -131,6 +131,22 @@
       </details>
     </section>
 
+    <section class="seccion" aria-labelledby="t-comparar">
+      <div class="seccion-cabeza">
+        <h2 id="t-comparar">Compara municipios</h2>
+        <p>Pon hasta cuatro municipios uno debajo de otro para ver si sus sequías llegan juntas. También puedes agregar el que tengas abierto en el mapa.</p>
+      </div>
+      <div class="buscar comparar-buscar">
+        <label for="comparar-buscador">Agregar un municipio</label>
+        <div class="buscar-fila">
+          <input id="comparar-buscador" list="lista-municipios" placeholder="Hermosillo, Sonora" autocomplete="off">
+          <button type="button" class="boton" id="comparar-agregar">Agregar</button>
+        </div>
+        <p class="aviso" id="comparar-aviso" role="status" hidden></p>
+      </div>
+      <div id="comparacion"></div>
+    </section>
+
     <section class="seccion dos-columnas">
       <div>
         <div class="seccion-cabeza">
