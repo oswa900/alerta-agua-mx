@@ -27,8 +27,8 @@ function leerColores() {
     cambio: [0, 1, 2, 3, 4].map((i) => v(`--cambio-${i}`)),
     sinDato: v("--sin-dato"),
     superficie: v("--superficie"),
-    texto: v("--texto"),
-    reticula: v("--reticula"),
+    texto: v("--tinta"),
+    reticula: v("--linea"),
     eje: v("--eje"),
   };
 }
@@ -76,7 +76,7 @@ const porId = new Map(mun.municipios.map((m) => [m.id, m]));
 const publicados = pron.horizontes.filter((h) => h.publicado);
 const estado = { t: ULTIMO, capa: "observado", seleccionado: null, animacion: null };
 
-const etiquetaCat = (c) => (c === 0 ? "Sin sequía" : `${CATS[c]} · ${NOMBRES[c]}`);
+const etiquetaCat = (c) => (c === 0 ? "Sin sequía" : `${NOMBRES[c]} (${CATS[c]})`);
 const categoriaEn = (m, t) => (m.h[t] === "-" ? null : Number(m.h[t]));
 const horizonte = () => publicados.find((h) => `h${h.horizonte}` === estado.capa);
 function probSequia(m, h) {
@@ -85,34 +85,34 @@ function probSequia(m, h) {
 }
 const binProb = (p) => Math.min(4, Math.floor(p * 5));
 
-// ---------- Encabezado y KPIs ----------
+// ---------- Titular y resumen ----------
+// El titular es el hallazgo del último reporte; las cifras van en prosa, no en tarjetas.
+const fechaLarga = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 function pintarEncabezado() {
   const n = res.nacional;
   const c = res.cambios;
-  const generado = new Date(res.generado_utc).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
-  $("sello").textContent = `Reporte del SMN al ${fecha(res.ultima_fecha)}`;
-  if (res.atrasado) {
-    $("sello").classList.add("atrasado");
-    $("sello").textContent += `. El SMN no ha publicado un reporte nuevo en ${numero.format(res.dias_desde_reporte)} días; las cifras pueden no reflejar la situación actual.`;
-  }
-  $("meta").textContent = `Datos procesados el ${generado}.`;
-  $("kpi-pob").textContent = personas(n.poblacion_sequia);
-  $("kpi-pob-nota").textContent = `${porcentaje((100 * n.poblacion_sequia) / n.poblacion)} de la población (D1–D4)`;
-  $("kpi-mun").textContent = numero.format(n.municipios_sequia);
-  $("kpi-mun-nota").textContent = `de ${numero.format(n.municipios)} municipios`;
-  $("kpi-sev").textContent = personas(n.poblacion_severa);
-  $("kpi-sev-nota").textContent = `${numero.format(n.municipios_severa)} municipios`;
+  const pob = personas(n.poblacion_sequia);
+  $("titular").textContent = `${pob}${n.poblacion_sequia >= 1e6 ? " de" : ""} personas viven en municipios con sequía`;
+  let texto =
+    `Así lo dice el reporte del Servicio Meteorológico Nacional al ${fechaLarga.format(new Date(aTiempo(res.ultima_fecha)))}: ` +
+    `<strong>${numero.format(n.municipios_sequia)} de ${numero.format(n.municipios)} municipios</strong> están en sequía, ` +
+    `el ${porcentaje((100 * n.poblacion_sequia) / n.poblacion)} de la población. ` +
+    `En ${numero.format(n.municipios_severa)} es severa o peor, y ahí viven ${personas(n.poblacion_severa)}${n.poblacion_severa >= 1e6 ? " de" : ""} personas.`;
   if (c && c.fecha_anterior) {
-    $("kpi-cambio").textContent = `${numero.format(c.entraron_a_sequia)} entraron`;
-    $("kpi-cambio-nota").textContent =
-      `${numero.format(c.salieron_de_sequia)} salieron de sequía desde el ${fecha(c.fecha_anterior)}; ` +
-      `${numero.format(c.empeoraron)} empeoraron y ${numero.format(c.mejoraron)} mejoraron de categoría`;
+    texto += ` Desde el ${fecha(c.fecha_anterior)} entraron ${numero.format(c.entraron_a_sequia)} municipios y salieron ${numero.format(c.salieron_de_sequia)}.`;
   }
+  $("entrada").innerHTML = texto;
+  if (res.atrasado) {
+    $("aviso-atraso").hidden = false;
+    $("aviso-atraso").textContent = `El SMN lleva ${numero.format(res.dias_desde_reporte)} días sin publicar un reporte nuevo; la situación actual puede ser distinta.`;
+  }
+  const generado = new Date(res.generado_utc).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  $("meta").textContent = `Datos del SMN-CONAGUA e INEGI, procesados el ${generado}.`;
 }
 
 // ---------- Mapa ----------
 const mapa = L.map("mapa", { preferCanvas: true, zoomSnap: 0.25, minZoom: 4, maxZoom: 11 });
-mapa.attributionControl.setPrefix(false).addAttribution("Sequía: SMN-CONAGUA · Límites: INEGI");
+mapa.attributionControl.setPrefix(false).addAttribution("Sequía: SMN-CONAGUA. Límites: INEGI");
 const capasPorId = new Map();
 
 // Capa "cambio en un año": categoría en t contra la misma fecha del año anterior.
@@ -167,7 +167,7 @@ function contenidoTooltip(id) {
   if (estado.capa === "observado") {
     const c = categoriaEn(m, estado.t);
     linea = c === null ? "Sin dato válido" : `${muestra(color.cat[c])} ${etiquetaCat(c)}`;
-    linea += `<br><span style="color:var(--texto-2)">${fecha(FECHAS[estado.t])}</span>`;
+    linea += `<br><span style="color:var(--tinta-2)">${fecha(FECHAS[estado.t])}</span>`;
   } else if (estado.capa === "cambio") {
     const c = cambioAnual(m, estado.t);
     linea =
@@ -179,7 +179,7 @@ function contenidoTooltip(id) {
     const p = probSequia(m, h);
     linea = p === null ? "Sin pronóstico" : `Probabilidad de sequía al ${fecha(h.fecha_objetivo)}: <b>${Math.round(p * 100)}%</b>`;
   }
-  return `<strong>${escapar(m.n)}</strong><span style="color:var(--texto-2)">${escapar(m.e)}</span><br>${linea}`;
+  return `<strong>${escapar(m.n)}</strong><span style="color:var(--tinta-2)">${escapar(m.e)}</span><br>${linea}`;
 }
 
 const capa = L.geoJSON(geo, {
@@ -399,8 +399,8 @@ function pintarDetalle(m) {
   const pob = m.p === null ? "sin población propia en el Censo 2020" : `${numero.format(m.p)} habitantes (Censo 2020)`;
 
   $("detalle").innerHTML = `
-    <h3 class="detalle-nombre">${escapar(m.n)}</h3>
-    <p class="detalle-sub">${escapar(m.e)} · Cuenca ${escapar(m.o)}<br>${pob}</p>
+    <h2 class="detalle-nombre">${escapar(m.n)}</h2>
+    <p class="detalle-sub">${escapar(m.e)}, cuenca ${escapar(m.o)}.<br>${pob}</p>
     <p class="insignia">${muestra(c === null ? color.sinDato : color.cat[c])}${c === null ? "Sin dato válido" : etiquetaCat(c)}</p>
     <p class="dato">${situacion}</p>
     <p class="dato">En sequía en <strong>${porcentaje((100 * enSequia) / Math.max(1, validos.length), 0)}</strong> de los reportes desde 2003.</p>
