@@ -35,6 +35,11 @@
     <symbol id="i-ubicacion" viewBox="0 0 16 16"><path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.4 4.5 8.5 4.5 8.5s4.5-5.1 4.5-8.5A4.5 4.5 0 0 0 8 1.5zm0 6.3a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6z" fill="currentColor"/></symbol>
     <symbol id="i-ok" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-no" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-enlace" viewBox="0 0 16 16"><path d="M6.6 9.4l2.8-2.8M7.2 4.6l.9-.9a2.7 2.7 0 0 1 3.8 3.8l-.9.9M8.8 11.4l-.9.9a2.7 2.7 0 0 1-3.8-3.8l.9-.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-descarga" viewBox="0 0 16 16"><path d="M8 2.5v7.5M4.8 7L8 10.2 11.2 7M3 13.2h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mapa" viewBox="0 0 16 16"><path d="M2 4.2l4-1.6 4 1.6 4-1.6v9.2l-4 1.6-4-1.6-4 1.6zM6 2.6v9.2M10 4.2v9.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-comparar" viewBox="0 0 16 16"><path d="M4 13.5V7.5M8 13.5V2.5M12 13.5V9.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-gota" viewBox="0 0 32 32"><path d="M16 3c5 7 9 12 9 17a9 9 0 0 1-18 0c0-5 4-10 9-17z" fill="currentColor"/></symbol>
   </svg>
 
@@ -43,8 +48,11 @@
       <a class="marca" href="#"><svg class="icono" aria-hidden="true"><use href="#i-gota"/></svg>Alerta de Agua MX</a>
       <ul class="barra-enlaces">
         <li><a href="#mapa-seccion">Mapa</a></li>
+        <li><a href="#t-cambios">Cambios</a></li>
         <li><a href="#t-alerta">Alerta</a></li>
+        <li><a href="#t-presas">Presas</a></li>
         <li><a href="#t-serie">Historia</a></li>
+        <li><a href="#t-comparar">Comparar</a></li>
         <li><a href="#t-entidades">Entidades</a></li>
         <li><a href="#t-pron">Pronóstico</a></li>
         <li><a href="#t-metodo">Método</a></li>
@@ -91,7 +99,7 @@
           <div class="mapa-pie">
             <div class="leyenda" id="leyenda"></div>
             <div class="compartir">
-              <button type="button" class="enlace-boton" id="copiar-enlace">Copiar enlace a esta vista</button>
+              <button type="button" class="boton" id="copiar-enlace"><svg class="icono" aria-hidden="true"><use href="#i-enlace"/></svg>Copiar enlace a esta vista</button>
               <span class="aviso" id="copiado" role="status"></span>
             </div>
           </div>
@@ -175,7 +183,7 @@
         <label for="comparar-buscador">Agregar un municipio</label>
         <div class="buscar-fila">
           <input id="comparar-buscador" list="lista-municipios" placeholder="Hermosillo, Sonora" autocomplete="off">
-          <button type="button" class="boton" id="comparar-agregar">Agregar</button>
+          <button type="button" class="boton" id="comparar-agregar"><svg class="icono" aria-hidden="true"><use href="#i-mas"/></svg>Agregar</button>
         </div>
         <p class="aviso" id="comparar-aviso" role="status" hidden></p>
       </div>
@@ -225,7 +233,7 @@
         <li>El pronóstico da probabilidades, no certezas. Usa solo la historia de la sequía, no pronósticos de lluvia.</li>
       </ul>
       <h3 class="descargas-titulo">Descarga los datos</h3>
-      <ul class="descargas">
+      <ul class="descargas" id="descargas">
         <li><a href="datos/sequia_municipal.csv">Sequía por municipio y fecha</a> (CSV, 9 MB)</li>
         <li><a href="datos/resumen.json">Indicadores del último reporte</a> (JSON)</li>
         <li><a href="datos/pronostico.json">Pronóstico y su evaluación</a> (JSON)</li>
@@ -242,6 +250,7 @@
     </div>
   </footer>
 
+  <a class="boton volver-mapa" id="volver-mapa" href="#mapa-seccion" hidden><svg class="icono" aria-hidden="true"><use href="#i-mapa"/></svg>Volver al mapa</a>
   <div class="tooltip" id="tooltip" role="status" hidden></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
