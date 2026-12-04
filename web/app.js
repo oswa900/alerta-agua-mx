@@ -683,11 +683,54 @@ function pintarEvaluacion() {
         <p class="estado ${h.publicado ? "si" : "no"}">${h.publicado ? `${icono("ok")}Publicado, para el ${fecha(h.fecha_objetivo)}` : `${icono("no")}No publicado`}</p>
         <p>Modelo: Markov ${escapar(e.elegido)}. En la prueba (${p.origenes} reportes, ${fecha(p.desde)} a ${fecha(p.hasta)}; ${numero.format(p.casos)} pronósticos) fue ${mejora}.</p>
         <div class="tabla-desplazable"><table><thead><tr><th></th><th class="num">RPS</th><th class="num">Brier sequía</th><th class="num">Acierto</th></tr></thead><tbody>${filas}</tbody></table></div>
+        ${p.modelo.calibracion ? `<h4 class="calibracion-titulo">¿Las probabilidades se cumplen?</h4>
+        <p>Cada punto agrupa los pronósticos con una probabilidad de sequía parecida. Si cae sobre la diagonal, lo pronosticado ocurrió con esa frecuencia.</p>
+        <div class="calibracion" data-h="${h.horizonte}"></div>` : ""}
         <details class="como-tabla"><summary>Candidatos comparados en validación (${fecha(e.validacion.desde)} a ${fecha(e.validacion.hasta)})</summary>
           <table><thead><tr><th>Candidato</th><th class="num">RPS</th></tr></thead><tbody>${candidatos}</tbody></table></details>
       </article>`;
     })
     .join("");
+  for (const nodo of document.querySelectorAll(".calibracion")) {
+    const h = pron.horizontes.find((x) => String(x.horizonte) === nodo.dataset.h);
+    pintarCalibracion(nodo, h.evaluacion.prueba.modelo.calibracion);
+  }
+}
+
+// Diagrama de confiabilidad: probabilidad pronosticada contra frecuencia observada.
+function pintarCalibracion(nodo, tramos) {
+  const W = Math.max(240, nodo.clientWidth);
+  const H = 240;
+  const m = { l: 40, r: 20, t: 10, b: 36 };
+  const x = (v) => m.l + v * (W - m.l - m.r);
+  const y = (v) => H - m.b - v * (H - m.t - m.b);
+  let svg = "";
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? color.eje : color.reticula}"/>`;
+    svg += `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`;
+    svg += `<text x="${x(v)}" y="${H - m.b + 16}" text-anchor="middle">${v * 100}%</text>`;
+  }
+  svg += `<text x="${(m.l + W - m.r) / 2}" y="${H - 4}" text-anchor="middle">Probabilidad pronosticada</text>`;
+  svg += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="${color.eje}" stroke-dasharray="4 4"/>`;
+  svg += `<polyline points="${tramos.map((t) => `${x(t.pronosticada)},${y(t.observada)}`).join(" ")}" fill="none" stroke="${color.prob[3]}" stroke-width="2"/>`;
+  svg += tramos
+    .map((t, i) => `<circle data-i="${i}" cx="${x(t.pronosticada)}" cy="${y(t.observada)}" r="5" fill="${color.prob[3]}" stroke="${color.superficie}" stroke-width="2"/>`)
+    .join("");
+  nodo.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Diagrama de calibración del pronóstico">${svg}</svg>`;
+  nodo.querySelector("svg").addEventListener("mousemove", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - r.left;
+    let i = 0;
+    for (let k = 1; k < tramos.length; k++) if (Math.abs(x(tramos[k].pronosticada) - px) < Math.abs(x(tramos[i].pronosticada) - px)) i = k;
+    const t = tramos[i];
+    mostrarTip(
+      `<strong>Pronosticado entre ${Math.round(t.desde * 100)}% y ${Math.round(t.hasta * 100)}%</strong>` +
+        `Hubo sequía en ${porcentaje(100 * t.observada)} de ${numero.format(t.casos)} casos (promedio pronosticado: ${porcentaje(100 * t.pronosticada)}).`,
+      e.clientX,
+      e.clientY,
+    );
+  });
+  nodo.querySelector("svg").addEventListener("mouseleave", ocultarTip);
 }
 
 // ---------- Arranque ----------
@@ -698,12 +741,12 @@ function pintarTodo() {
   pintarSerie();
   pintarTablas();
   pintarAlerta();
+  pintarEvaluacion();
   if (estado.seleccionado) pintarDetalle(porId.get(estado.seleccionado));
 }
 pintarEncabezado();
 ponerFecha(ULTIMO);
 pintarTablaSerie();
-pintarEvaluacion();
 pintarTodo();
 
 const vista = new URLSearchParams(location.hash.slice(1));

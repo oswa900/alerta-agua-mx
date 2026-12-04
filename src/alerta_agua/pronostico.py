@@ -159,8 +159,29 @@ def acierto(prob: np.ndarray, observado: np.ndarray) -> float:
     return float((prob.argmax(1) == observado).mean())
 
 
+def calibracion(prob: np.ndarray, observado: np.ndarray, intervalos: int = 10) -> list[dict]:
+    """Diagrama de confiabilidad del evento 'en sequía': por cada rango de probabilidad
+    pronosticada, la frecuencia con que de verdad hubo sequía."""
+    p = prob[:, config.UMBRAL_SEQUIA:].sum(1)
+    o = observado >= config.UMBRAL_SEQUIA
+    rango = np.minimum((p * intervalos).astype(int), intervalos - 1)
+    salida = []
+    for i in range(intervalos):
+        dentro = rango == i
+        if dentro.any():
+            salida.append({
+                "desde": i / intervalos,
+                "hasta": (i + 1) / intervalos,
+                "pronosticada": round(float(p[dentro].mean()), 4),
+                "observada": round(float(o[dentro].mean()), 4),
+                "casos": int(dentro.sum()),
+            })
+    return salida
+
+
 def _metricas(prob: np.ndarray, y: np.ndarray) -> dict:
-    return {"rps": rps(prob, y), "brier_sequia": brier_sequia(prob, y), "acierto": acierto(prob, y)}
+    return {"rps": rps(prob, y), "brier_sequia": brier_sequia(prob, y), "acierto": acierto(prob, y),
+            "calibracion": calibracion(prob, y)}
 
 
 # --- Evaluación con origen móvil ------------------------------------------------------
