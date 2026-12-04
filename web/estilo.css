@@ -160,6 +160,7 @@ button, input { font: inherit; }
 .barra-prob { display: flex; gap: 2px; height: 12px; border-radius: 3px; overflow: hidden; margin: 6px 0 6px; }
 .barra-prob span { display: block; height: 100%; }
 .prob-texto { font-size: 15px; margin: 0 0 12px; }
+#descargar-municipio { margin-top: 8px; width: 100%; }
 
 /* Alerta temprana */
 #alerta .segmentado { margin-bottom: 14px; }

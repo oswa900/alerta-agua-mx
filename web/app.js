@@ -6,6 +6,7 @@ const numero = new Intl.NumberFormat("es-MX");
 const formatoFecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const aTiempo = (iso) => Date.parse(`${iso}T00:00:00Z`);
 const fecha = (iso) => formatoFecha.format(new Date(aTiempo(iso)));
+const formatoMes = new Intl.DateTimeFormat("es-MX", { month: "long", timeZone: "UTC" });
 const porcentaje = (x, d = 1) => `${x.toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
 const personas = (n) =>
   n >= 1e6 ? `${(n / 1e6).toLocaleString("es-MX", { maximumFractionDigits: 1 })} millones` : numero.format(n);
@@ -227,6 +228,39 @@ $("reproducir").addEventListener("click", () => {
 });
 
 // ---------- Panel de detalle ----------
+// ¿Es normal para la época? Misma fecha del calendario (día 15 o fin de mes) en años anteriores.
+function contextoEstacional(m) {
+  const ultima = FECHAS[ULTIMO];
+  const mes = ultima.slice(5, 7);
+  const esFin = Number(ultima.slice(8, 10)) > 15;
+  let anios = 0;
+  let enSequia = 0;
+  for (let t = 0; t < ULTIMO; t++) {
+    const f = FECHAS[t];
+    if (f.slice(5, 7) !== mes || Number(f.slice(8, 10)) > 15 !== esFin || m.h[t] === "-") continue;
+    anios++;
+    if (Number(m.h[t]) >= UMBRAL) enSequia++;
+  }
+  if (!anios) return "";
+  const hoy = categoriaEn(m, ULTIMO) >= UMBRAL;
+  const raro = hoy ? enSequia / anios < 0.25 : enSequia / anios > 0.75;
+  const nota = hoy ? (raro ? "Es poco común para esta época." : "") : raro ? "Lo normal en esta época sería estar en sequía." : "";
+  const nombreMes = formatoMes.format(new Date(aTiempo(ultima)));
+  const corte = esFin ? `A fines de ${nombreMes}` : `Al 15 de ${nombreMes}`;
+  return `${corte} de años anteriores, estuvo en sequía <strong>${enSequia} de ${anios}</strong> años. ${nota}`;
+}
+
+function descargarHistoria(m) {
+  const filas = ["fecha,categoria"];
+  for (let t = 0; t <= ULTIMO; t++) filas.push(`${FECHAS[t]},${m.h[t] === "-" ? "" : CATS[Number(m.h[t])]}`);
+  const enlace = document.createElement("a");
+  filas.push("");
+  enlace.href = URL.createObjectURL(new Blob([filas.join("\n")], { type: "text/csv" }));
+  enlace.download = `sequia_${m.id}_${m.n.normalize("NFD").replace(/[^\w]+/g, "_")}.csv`;
+  enlace.click();
+  URL.revokeObjectURL(enlace.href);
+}
+
 function racha(m) {
   let n = 0;
   for (let t = ULTIMO; t >= 0 && m.h[t] !== "-" && Number(m.h[t]) >= UMBRAL; t--) n++;
@@ -302,9 +336,12 @@ function pintarDetalle(m) {
     <p class="insignia">${muestra(c === null ? color.sinDato : color.cat[c])}${c === null ? "Sin dato válido" : etiquetaCat(c)}</p>
     <p class="dato">${situacion}</p>
     <p class="dato">En sequía en <strong>${porcentaje((100 * enSequia) / Math.max(1, validos.length), 0)}</strong> de los reportes desde 2003.</p>
+    <p class="dato">${contextoEstacional(m)}</p>
     <h3>Historia, ${FECHAS[0].slice(0, 4)}–${FECHAS[ULTIMO].slice(0, 4)}</h3>
     <div id="franja"></div>
-    ${pronosticos ? `<h3>Pronóstico</h3>${pronosticos}` : ""}`;
+    ${pronosticos ? `<h3>Pronóstico</h3>${pronosticos}` : ""}
+    <button type="button" class="boton" id="descargar-municipio">Descargar su historia (CSV)</button>`;
+  $("descargar-municipio").addEventListener("click", () => descargarHistoria(m));
   const contenedor = $("franja");
   const ancho = Math.max(220, contenedor.clientWidth);
   contenedor.innerHTML = franja(m, ancho);
