@@ -114,7 +114,13 @@
     <section class="seccion" aria-labelledby="t-serie">
       <div class="seccion-cabeza">
         <h2 id="t-serie">Población por categoría de sequía, de 2003 a hoy</h2>
-        <p>Porcentaje de la población nacional (Censo 2020) que vive en municipios de cada categoría. D0, «anormalmente seco», todavía no es sequía.</p>
+        <p>Porcentaje de la población (Censo 2020) que vive en municipios de cada categoría, en todo el país o en una entidad. D0, «anormalmente seco», todavía no es sequía.</p>
+      </div>
+      <div class="controles">
+        <label class="selector" for="serie-entidad">Mostrar
+          <select id="serie-entidad"><option value="">Todo el país</option></select>
+        </label>
+        <p class="aviso" id="serie-aviso"></p>
       </div>
       <div class="leyenda" id="leyenda-serie"></div>
       <div class="grafica" id="grafica"></div>
