@@ -14,6 +14,7 @@ dependencies = [
     "numpy>=1.26",
     "openpyxl>=3.1",
     "pandas>=2.2",
+    "pillow>=10.1",
     "requests>=2.31",
     "shapely>=2.0",
 ]
@@ -25,7 +26,7 @@ dev = ["pytest>=8"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-alerta_agua = ["sql/*.sql"]
+alerta_agua = ["sql/*.sql", "fuentes/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
