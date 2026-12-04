@@ -163,7 +163,7 @@ button, input { font: inherit; }
 #descargar-municipio { margin-top: 8px; width: 100%; }
 
 /* Alerta temprana */
-#alerta .segmentado { margin-bottom: 14px; }
+#alerta .segmentado, #agrupar { margin-bottom: 14px; }
 #alerta .tabla-desplazable { max-width: 860px; }
 .prob-celda { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .prob-celda i { display: block; height: 8px; border-radius: 0 3px 3px 0; }
