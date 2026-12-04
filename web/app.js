@@ -387,7 +387,48 @@ $("ubicacion").addEventListener("click", () => {
   );
 });
 
-// ---------- Serie nacional: área apilada de % de población por categoría ----------
+// ---------- Serie: área apilada de % de población por categoría (país o entidad) ----------
+// Por entidad se calcula aquí, con la historia de cada municipio y su población del Censo 2020.
+const seriesEntidad = new Map();
+function serieDeEntidad(nombre) {
+  if (seriesEntidad.has(nombre)) return seriesEntidad.get(nombre);
+  const n = FECHAS.length;
+  const pob = [0, 1, 2, 3, 4, 5].map(() => new Float64Array(n));
+  const total = new Float64Array(n);
+  for (const m of mun.municipios) {
+    if (m.e !== nombre || !m.p) continue;
+    for (let t = 0; t < n; t++) {
+      const ch = m.h[t];
+      if (ch === "-") continue;
+      pob[Number(ch)][t] += m.p;
+      total[t] += m.p;
+    }
+  }
+  const serie = {
+    fechas: FECHAS,
+    pct_poblacion: pob.map((fila) => Array.from(fila, (v, t) => (total[t] ? Math.round((10000 * v) / total[t]) / 100 : 0))),
+  };
+  seriesEntidad.set(nombre, serie);
+  return serie;
+}
+let entidadSerie = "";
+const serieActual = () => (entidadSerie ? serieDeEntidad(entidadSerie) : res.serie);
+const entidades = [...new Set(mun.municipios.map((m) => m.e))].sort((a, b) => a.localeCompare(b, "es"));
+$("serie-entidad").insertAdjacentHTML("beforeend", entidades.map((e) => `<option>${escapar(e)}</option>`).join(""));
+$("serie-entidad").addEventListener("change", (e) => {
+  entidadSerie = e.target.value;
+  pintarSerie();
+  pintarTablaSerie();
+});
+function resumirSerie() {
+  const s = serieActual();
+  const total = s.fechas.map((_, i) => [2, 3, 4, 5].reduce((a, c) => a + s.pct_poblacion[c][i], 0));
+  const pico = total.indexOf(Math.max(...total));
+  const meses = total.filter((v) => v >= 50).length;
+  $("serie-aviso").textContent =
+    `${entidadSerie || "México"}: el pico fue el ${fecha(s.fechas[pico])}, con ${porcentaje(total[pico])} de la población en sequía. ` +
+    `En ${numero.format(meses)} de ${numero.format(total.length)} reportes, la mitad o más de la población estuvo en sequía.`;
+}
 const CAPAS_SERIE = [5, 4, 3, 2, 1]; // de abajo hacia arriba: lo más grave en la base
 function pintarLeyendaSerie() {
   $("leyenda-serie").innerHTML = [...CAPAS_SERIE].reverse().map((c) => `<span>${muestra(color.cat[c])}${etiquetaCat(c)}</span>`).join("");
@@ -398,7 +439,8 @@ function pintarSerie() {
   const W = cont.clientWidth;
   const H = cont.clientHeight;
   const m = { l: 44, r: 12, t: 12, b: 26 };
-  const s = res.serie;
+  const s = serieActual();
+  resumirSerie();
   const tiempos = s.fechas.map(aTiempo);
   const n = tiempos.length;
   const base = new Array(n).fill(0);
@@ -457,7 +499,7 @@ function pintarSerie() {
 }
 
 function pintarTablaSerie() {
-  const s = res.serie;
+  const s = serieActual();
   const desde = Math.max(0, s.fechas.length - 24);
   let html = `<thead><tr><th>Fecha</th>${[1, 2, 3, 4, 5].map((c) => `<th class="num">${CATS[c]}</th>`).join("")}<th class="num">En sequía (D1–D4)</th></tr></thead><tbody>`;
   for (let i = s.fechas.length - 1; i >= desde; i--) {

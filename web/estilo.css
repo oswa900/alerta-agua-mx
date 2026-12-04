@@ -168,6 +168,9 @@ button, input { font: inherit; }
 .prob-celda i { display: block; height: 8px; border-radius: 0 3px 3px 0; }
 
 /* Serie */
+.selector { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+.selector select { min-height: 44px; padding: 0 36px 0 12px; border: 1px solid var(--eje); border-radius: var(--radio); background: var(--superficie); color: var(--texto); font: inherit; font-weight: 400; cursor: pointer; }
+.controles .aviso { margin: 0; }
 .grafica { width: 100%; height: 360px; position: relative; margin-top: 8px; }
 .grafica svg { display: block; width: 100%; height: 100%; }
 .grafica text { font-size: 12px; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
