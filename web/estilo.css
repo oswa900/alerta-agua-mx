@@ -201,6 +201,9 @@ tbody tr.clicable:hover { background: var(--superficie); }
 @media (prefers-color-scheme: dark) { .estado.si { color: #53c556; } }
 .tarjeta p { font-size: 15px; color: var(--texto-2); margin: 6px 0 12px; }
 .tarjeta th { background: var(--superficie); }
+.calibracion-titulo { font-size: 15px; margin: 22px 0 0; }
+.calibracion svg { display: block; }
+.calibracion text { font-size: 11px; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
 
 .limites { padding-left: 20px; margin: 0; font-size: 16px; }
 .limites li { margin-bottom: 10px; max-width: 88ch; }
