@@ -1,0 +1,40 @@
+/* Estilo para quien abre feed.xml en el navegador en lugar de en un lector de feeds. */
+@namespace url("http://www.w3.org/2005/Atom");
+@namespace h url("http://www.w3.org/1999/xhtml");
+
+feed {
+  display: block;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 20px 60px;
+  background: #f3f5f2;
+  color: #17212b;
+  font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+feed::before {
+  display: block;
+  margin-bottom: 28px;
+  padding: 14px 16px;
+  background: #fff;
+  border-left: 3px solid #1c5d99;
+  content: "Esta página es un feed: copia su dirección en tu lector de feeds (Feedly, Inoreader, NetNewsWire, Thunderbird…) y te llegará un resumen con cada reporte nuevo del Monitor de Sequía.";
+}
+link, id, updated, author { display: none; }
+feed > title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+entry { display: block; padding: 22px 0; border-bottom: 1px solid #d5dbd7; }
+entry > title { display: block; font-size: 20px; font-weight: 700; }
+content { display: block; color: #55616b; }
+h|p { margin: 8px 0 0; }
+
+@media (prefers-color-scheme: dark) {
+  feed { background: #0f1a24; color: #e6ebe8; }
+  feed::before { background: #152331; border-left-color: #7cb8ee; }
+  entry { border-bottom-color: #24364a; }
+  content { color: #9aa8b3; }
+}
