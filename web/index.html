@@ -5,67 +5,106 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Alerta de Agua MX · Sequía por municipio</title>
   <meta name="description" content="Sequía en los 2,478 municipios de México desde 2003, con pronóstico probabilístico a 1 y 3 meses. Datos abiertos del SMN-CONAGUA e INEGI.">
+  <meta name="theme-color" content="#f7f6f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="Alerta de Agua MX · Sequía por municipio">
+  <meta property="og:description" content="Sequía en los 2,478 municipios de México desde 2003, con pronóstico a 1 y 3 meses.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3c5 7 9 12 9 17a9 9 0 0 1-18 0c0-5 4-10 9-17z' fill='%23bf561a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+  <a class="saltar" href="#mapa-seccion">Saltar al mapa</a>
+
+  <!-- Iconos SVG reutilizables -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pausa" viewBox="0 0 16 16"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor"/></symbol>
+    <symbol id="i-ubicacion" viewBox="0 0 16 16"><path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.4 4.5 8.5 4.5 8.5s4.5-5.1 4.5-8.5A4.5 4.5 0 0 0 8 1.5zm0 6.3a1.8 1.8 0 1 1 0-3.6 1.8 1.8 0 0 1 0 3.6z" fill="currentColor"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-no" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-gota" viewBox="0 0 32 32"><path d="M16 3c5 7 9 12 9 17a9 9 0 0 1-18 0c0-5 4-10 9-17z" fill="currentColor"/></symbol>
+  </svg>
+
+  <nav class="barra" aria-label="Secciones">
+    <div class="contenedor barra-fila">
+      <a class="marca" href="#"><svg class="icono" aria-hidden="true"><use href="#i-gota"/></svg>Alerta de Agua MX</a>
+      <ul class="barra-enlaces">
+        <li><a href="#mapa-seccion">Mapa</a></li>
+        <li><a href="#t-serie">Historia</a></li>
+        <li><a href="#t-entidades">Entidades</a></li>
+        <li><a href="#t-pron">Pronóstico</a></li>
+        <li><a href="#t-metodo">Método</a></li>
+        <li><a href="https://github.com/oswa900/alerta-agua-mx">Código</a></li>
+      </ul>
+    </div>
+  </nav>
+
   <header class="cabecera">
     <div class="contenedor">
-      <p class="marca">Alerta de Agua MX</p>
+      <p class="sello" id="sello">Cargando el último reporte…</p>
       <h1>¿Dónde falta el agua en México?</h1>
-      <p class="entrada">Sequía en los 2,478 municipios del país desde 2003, según el Monitor de Sequía de México del SMN-CONAGUA, con un pronóstico de probabilidad a 1 y 3 meses.</p>
-      <p class="meta" id="meta">Cargando datos…</p>
+      <p class="entrada">La sequía de los 2,478 municipios desde 2003, tomada del Monitor de Sequía de México (SMN-CONAGUA), y la probabilidad de que cada municipio esté en sequía dentro de 1 y 3 meses.</p>
+      <p class="meta" id="meta"></p>
     </div>
   </header>
 
   <main class="contenedor">
     <section class="kpis" aria-label="Situación en el último reporte">
-      <article class="kpi"><h2>Personas en municipios con sequía</h2><p class="valor" id="kpi-pob">–</p><p class="nota" id="kpi-pob-nota"></p></article>
-      <article class="kpi"><h2>Municipios en sequía</h2><p class="valor" id="kpi-mun">–</p><p class="nota" id="kpi-mun-nota"></p></article>
-      <article class="kpi"><h2>Sequía severa o peor (D2–D4)</h2><p class="valor" id="kpi-sev">–</p><p class="nota" id="kpi-sev-nota"></p></article>
-      <article class="kpi"><h2>Contra el reporte anterior</h2><p class="valor" id="kpi-cambio">–</p><p class="nota" id="kpi-cambio-nota"></p></article>
+      <div class="kpi"><h2>Personas en municipios con sequía</h2><p class="valor" id="kpi-pob">–</p><p class="nota" id="kpi-pob-nota"></p></div>
+      <div class="kpi"><h2>Municipios en sequía</h2><p class="valor" id="kpi-mun">–</p><p class="nota" id="kpi-mun-nota"></p></div>
+      <div class="kpi"><h2>Sequía severa o peor (D2–D4)</h2><p class="valor" id="kpi-sev">–</p><p class="nota" id="kpi-sev-nota"></p></div>
+      <div class="kpi"><h2>Contra el reporte anterior</h2><p class="valor" id="kpi-cambio">–</p><p class="nota" id="kpi-cambio-nota"></p></div>
     </section>
 
-    <section class="bloque" aria-labelledby="t-mapa">
-      <div class="bloque-cabeza">
-        <h2 id="t-mapa">Mapa municipal</h2>
-        <p>Pasa el cursor sobre un municipio para ver su categoría; haz clic para ver su historia y pronóstico.</p>
+    <section class="seccion" id="mapa-seccion" aria-labelledby="t-mapa">
+      <div class="seccion-cabeza">
+        <h2 id="t-mapa">El mapa, municipio por municipio</h2>
+        <p>Pasa el cursor sobre un municipio para ver su categoría y haz clic para ver su historia y su pronóstico.</p>
       </div>
       <div class="controles">
         <div class="segmentado" role="group" aria-label="Qué mostrar en el mapa" id="capas">
           <button type="button" data-capa="observado" aria-pressed="true">Sequía observada</button>
         </div>
         <div class="tiempo" id="tiempo">
-          <button type="button" id="reproducir" aria-label="Reproducir la historia">▶</button>
+          <button type="button" class="boton-icono" id="reproducir" aria-label="Reproducir la historia desde 2003">
+            <svg class="icono" aria-hidden="true"><use href="#i-play"/></svg>
+          </button>
           <input type="range" id="deslizador" min="0" max="0" value="0" aria-label="Fecha del reporte">
           <output id="fecha-mapa" for="deslizador"></output>
         </div>
       </div>
       <div class="mapa-y-panel">
-        <div>
-          <div id="mapa" role="img" aria-label="Mapa de México coloreado por categoría de sequía de cada municipio"></div>
+        <div class="mapa-columna">
+          <div id="mapa" role="img" aria-label="Mapa de México coloreado por la categoría de sequía de cada municipio"></div>
           <div class="leyenda" id="leyenda"></div>
         </div>
         <aside class="panel" aria-label="Detalle del municipio">
           <div class="buscar">
             <label for="buscador">Buscar municipio</label>
             <div class="buscar-fila">
-              <input id="buscador" list="lista-municipios" placeholder="Ej. Monterrey, Nuevo León" autocomplete="off">
-              <button type="button" id="ubicacion" title="Usar mi ubicación">Mi ubicación</button>
+              <input id="buscador" list="lista-municipios" placeholder="Monterrey, Nuevo León" autocomplete="off">
+              <button type="button" class="boton" id="ubicacion">
+                <svg class="icono" aria-hidden="true"><use href="#i-ubicacion"/></svg>Mi ubicación
+              </button>
             </div>
             <datalist id="lista-municipios"></datalist>
-            <p class="aviso" id="aviso-ubicacion" hidden></p>
+            <p class="aviso" id="aviso-ubicacion" role="status" hidden></p>
           </div>
           <div id="detalle"><p class="vacio">Elige un municipio en el mapa o búscalo por nombre.</p></div>
         </aside>
       </div>
     </section>
 
-    <section class="bloque" aria-labelledby="t-serie">
-      <div class="bloque-cabeza">
-        <h2 id="t-serie">Población por categoría de sequía, 2003 a hoy</h2>
-        <p>Porcentaje de la población nacional (Censo 2020) que vive en municipios en cada categoría. D0 («anormalmente seco») todavía no es sequía.</p>
+    <section class="seccion" aria-labelledby="t-serie">
+      <div class="seccion-cabeza">
+        <h2 id="t-serie">Población por categoría de sequía, de 2003 a hoy</h2>
+        <p>Porcentaje de la población nacional (Censo 2020) que vive en municipios de cada categoría. D0, «anormalmente seco», todavía no es sequía.</p>
       </div>
       <div class="leyenda" id="leyenda-serie"></div>
       <div class="grafica" id="grafica"></div>
@@ -75,39 +114,39 @@
       </details>
     </section>
 
-    <section class="bloque dos-columnas">
+    <section class="seccion dos-columnas">
       <div>
-        <div class="bloque-cabeza">
-          <h2>Por entidad</h2>
+        <div class="seccion-cabeza">
+          <h2 id="t-entidades">Por entidad</h2>
           <p>Último reporte, ordenado por porcentaje de la población en sequía.</p>
         </div>
         <div class="tabla-desplazable"><table id="tabla-entidades"></table></div>
       </div>
       <div>
-        <div class="bloque-cabeza">
-          <h2>Sequías más largas en curso</h2>
-          <p>Municipios con más reportes seguidos en sequía (D1 o peor). Haz clic para verlos en el mapa.</p>
+        <div class="seccion-cabeza">
+          <h2>Las sequías más largas en curso</h2>
+          <p>Municipios con más reportes seguidos en sequía (D1 o peor). Haz clic en uno para verlo en el mapa.</p>
         </div>
         <div class="tabla-desplazable"><table id="tabla-rachas"></table></div>
       </div>
     </section>
 
-    <section class="bloque" aria-labelledby="t-pron">
-      <div class="bloque-cabeza">
+    <section class="seccion" aria-labelledby="t-pron">
+      <div class="seccion-cabeza">
         <h2 id="t-pron">¿Qué tan confiable es el pronóstico?</h2>
-        <p>Un pronóstico solo se publica si, en los últimos ~2 años, le ganó a dos referencias simples: «todo sigue igual» (persistencia) y «lo normal para ese mes en ese municipio» (climatología). La métrica es el RPS: más bajo es mejor.</p>
+        <p>Un pronóstico se publica solo si en los últimos ~2 años le ganó a dos referencias simples: «todo sigue igual» (persistencia) y «lo normal para ese mes en ese municipio» (climatología). Se mide con el RPS: entre más bajo, mejor.</p>
       </div>
       <div class="tarjetas" id="evaluacion"></div>
     </section>
 
-    <section class="bloque" aria-labelledby="t-metodo">
-      <div class="bloque-cabeza"><h2 id="t-metodo">Cómo leer estos datos</h2></div>
+    <section class="seccion" aria-labelledby="t-metodo">
+      <div class="seccion-cabeza"><h2 id="t-metodo">Cómo leer estos datos</h2></div>
       <ul class="limites">
-        <li>Las categorías vienen del <a id="enlace-fuente" href="https://smn.conagua.gob.mx/es/climatologia/monitor-de-sequia/monitor-de-sequia-en-mexico">Monitor de Sequía de México</a>: D0 anormalmente seco, D1 moderada, D2 severa, D3 extrema, D4 excepcional. Se publica con corte al día 15 y al fin de cada mes (mensual antes de 2014).</li>
-        <li>A un municipio se le asigna una sola categoría, aunque la sequía cubra solo una parte de su territorio.</li>
+        <li>Las categorías vienen del <a href="https://smn.conagua.gob.mx/es/climatologia/monitor-de-sequia/monitor-de-sequia-en-mexico">Monitor de Sequía de México</a>: D0 anormalmente seco, D1 moderada, D2 severa, D3 extrema y D4 excepcional. Sale con corte al día 15 y al fin de cada mes (antes de 2014, una vez al mes).</li>
+        <li>Cada municipio tiene una sola categoría, aunque la sequía cubra solo una parte de su territorio.</li>
         <li>La población es la del Censo 2020 para todos los años. Nueve municipios creados después del censo no tienen población propia: sus habitantes siguen contados en el municipio del que se separaron.</li>
-        <li>Sequía no es lo mismo que falta de agua en la llave: el abasto también depende de presas, pozos y redes. El almacenamiento de presas de CONAGUA no se pudo incluir porque su servicio bloquea las descargas automáticas.</li>
-        <li>El pronóstico da probabilidades, no certezas. Se basa solo en la historia de la sequía; no usa pronósticos de lluvia.</li>
+        <li>Sequía no es lo mismo que falta de agua en la llave: el abasto también depende de presas, pozos y redes. El almacenamiento de presas de CONAGUA no está incluido porque su servicio bloquea las descargas automáticas.</li>
+        <li>El pronóstico da probabilidades, no certezas. Usa solo la historia de la sequía, no pronósticos de lluvia.</li>
       </ul>
       <p class="descargas">Descargas: <a href="datos/sequia_municipal.csv">sequía por municipio y fecha (CSV)</a> · <a href="datos/resumen.json">indicadores (JSON)</a> · <a href="datos/pronostico.json">pronóstico y evaluación (JSON)</a> · <a href="datos/validacion.json">reporte de validación</a> · <a href="datos/rechazos.csv">datos rechazados</a></p>
     </section>
@@ -115,7 +154,7 @@
 
   <footer class="pie">
     <div class="contenedor">
-      <p>Datos: SMN-CONAGUA (Monitor de Sequía de México) e INEGI (Marco Geoestadístico y Censo 2020). Proyecto independiente, sin relación con estas instituciones. Código abierto con licencia MIT.</p>
+      <p>Datos: SMN-CONAGUA (Monitor de Sequía de México) e INEGI (Marco Geoestadístico y Censo 2020). Proyecto independiente, sin relación con esas instituciones. Código abierto con licencia MIT.</p>
     </div>
   </footer>
 
