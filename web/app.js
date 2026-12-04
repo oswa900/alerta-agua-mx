@@ -190,16 +190,39 @@ for (const h of publicados) {
   b.textContent = `Probabilidad a ${h.etiqueta}`;
   $("capas").append(b);
 }
-$("capas").addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  estado.capa = b.dataset.capa;
-  for (const x of $("capas").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+function ponerCapa(id) {
+  estado.capa = id;
+  for (const x of $("capas").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x.dataset.capa === id));
   $("tiempo").hidden = estado.capa !== "observado";
   detener();
   if (estado.capa !== "observado") ponerFecha(ULTIMO);
   capa.setStyle(estilo);
   pintarLeyenda();
+  guardarVista();
+}
+$("capas").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) ponerCapa(b.dataset.capa);
+});
+
+// La vista (municipio, capa y fecha) vive en el enlace, para poder compartirla.
+function guardarVista() {
+  const q = new URLSearchParams();
+  if (estado.seleccionado) q.set("m", estado.seleccionado);
+  if (estado.capa !== "observado") q.set("capa", estado.capa);
+  if (estado.capa === "observado" && estado.t !== ULTIMO) q.set("fecha", FECHAS[estado.t]);
+  const texto = q.toString();
+  history.replaceState(null, "", texto ? `#${texto}` : location.pathname + location.search);
+}
+$("copiar-enlace").addEventListener("click", async () => {
+  guardarVista();
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $("copiado").textContent = "Enlace copiado";
+  } catch {
+    $("copiado").textContent = "Copia la dirección de la barra del navegador";
+  }
+  setTimeout(() => ($("copiado").textContent = ""), 2500);
 });
 
 // Línea de tiempo
@@ -215,10 +238,12 @@ function ponerFecha(t) {
 function detener() {
   clearInterval(estado.animacion);
   estado.animacion = null;
+  guardarVista();
   $("reproducir").innerHTML = icono("play");
   $("reproducir").setAttribute("aria-label", "Reproducir la historia desde 2003");
 }
 deslizador.addEventListener("input", () => ponerFecha(Number(deslizador.value)));
+deslizador.addEventListener("change", guardarVista);
 $("reproducir").addEventListener("click", () => {
   if (estado.animacion) return detener();
   if (estado.t >= ULTIMO) ponerFecha(0);
@@ -366,7 +391,7 @@ function seleccionar(id, { volar = false } = {}) {
     else mapa.flyToBounds(l.getBounds(), { maxZoom: 8, duration: 0.6 });
   }
   $("buscador").value = `${m.n}, ${m.e}`;
-  history.replaceState(null, "", `#m=${id}`);
+  guardarVista();
   pintarDetalle(m);
 }
 
@@ -681,8 +706,10 @@ pintarTablaSerie();
 pintarEvaluacion();
 pintarTodo();
 
-const inicial = new URLSearchParams(location.hash.slice(1)).get("m");
-if (inicial && porId.has(inicial)) seleccionar(inicial, { volar: true });
+const vista = new URLSearchParams(location.hash.slice(1));
+if (publicados.some((h) => `h${h.horizonte}` === vista.get("capa"))) ponerCapa(vista.get("capa"));
+else if (FECHAS.includes(vista.get("fecha"))) ponerFecha(FECHAS.indexOf(vista.get("fecha")));
+if (porId.has(vista.get("m"))) seleccionar(vista.get("m"), { volar: true });
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   leerColores();
