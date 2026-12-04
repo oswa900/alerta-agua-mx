@@ -145,8 +145,12 @@
       </div>
       <div>
         <div class="seccion-cabeza">
-          <h2>Las sequías más largas en curso</h2>
-          <p>Municipios con más reportes seguidos en sequía (D1 o peor). Haz clic en uno para verlo en el mapa.</p>
+          <h2 id="t-rachas">Dónde dura más la sequía</h2>
+          <p id="rachas-lead"></p>
+        </div>
+        <div class="segmentado" role="group" aria-label="Qué sequías mostrar" id="rachas-modo">
+          <button type="button" data-modo="curso" aria-pressed="true">En curso</button>
+          <button type="button" data-modo="historia" aria-pressed="false">Desde 2003</button>
         </div>
         <div class="tabla-desplazable"><table id="tabla-rachas"></table></div>
       </div>

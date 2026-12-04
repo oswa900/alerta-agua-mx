@@ -107,6 +107,7 @@ Advertencia honesta: la lista de candidatos se definió después de ver ese prim
 - El mapa no usa teselas de fondo: solo los municipios, con el renderer canvas de Leaflet.
 - Datos: `municipios.json` guarda la historia de cada municipio como texto de un carácter por reporte (`"0012345…"`, `-` si se rechazó). Son 1.3 MB (190 KB comprimido) para toda la historia, y permiten mover la línea de tiempo sin volver a descargar nada.
 - Colores: las categorías usan una rampa naranja de un solo tono y la probabilidad una azul, ambas validadas como rampas ordinales en modo claro y oscuro (diferencia de luminosidad entre pasos y contraste con el fondo). «Sin sequía» es gris neutro. Toda leyenda lleva texto, nunca solo color.
+- El tiempo en sequía de un municipio se pondera por días, no por reportes: antes de 2014 el SMN publicaba uno al mes y después dos, así que contar reportes daría el doble de peso a los años recientes. Cada reporte vale los días hasta el siguiente (15 el último).
 - «Mi ubicación» busca el municipio con punto-en-polígono en el navegador; la ubicación no sale del equipo.
 
 ### Identidad visual
