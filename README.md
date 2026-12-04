@@ -1,0 +1,105 @@
+# Alerta de Agua MX
+
+[![CI](https://github.com/oswa900/alerta-agua-mx/actions/workflows/ci.yml/badge.svg)](https://github.com/oswa900/alerta-agua-mx/actions/workflows/ci.yml)
+[![Actualización](https://github.com/oswa900/alerta-agua-mx/actions/workflows/actualizar.yml/badge.svg)](https://github.com/oswa900/alerta-agua-mx/actions/workflows/actualizar.yml)
+
+Monitor de sequía para los 2,478 municipios de México, con historia desde 2003 y un pronóstico probabilístico a 1 y 3 meses. Usa datos abiertos del Servicio Meteorológico Nacional (SMN-CONAGUA) y de INEGI. No necesita llaves ni cuentas.
+
+**Página:** https://oswa900.github.io/alerta-agua-mx/
+
+## Qué problema resuelve
+
+El Monitor de Sequía de México se publica dos veces al mes como una hoja de cálculo con 2,478 filas y más de 400 columnas. Ahí está la respuesta a preguntas importantes, pero no es fácil de leer:
+
+1. **¿Cuánta gente vive hoy en sequía y dónde?** Personas y municipios por categoría (D0 a D4), por entidad y por organismo de cuenca, con el cambio contra el reporte anterior.
+2. **¿Mi municipio está en sequía? ¿Desde cuándo? ¿Es normal?** Buscador y botón de «mi ubicación», categoría actual, racha en curso y una franja con toda su historia desde 2003.
+3. **¿Qué tan probable es que siga o entre en sequía?** Probabilidad de cada categoría a ~1 y ~3 meses. Solo se publica si le gana a referencias simples en un periodo que el modelo no vio.
+
+## Estado
+
+Funciona con datos reales: descarga, validación, cruce con INEGI, KPIs, pronóstico, página y actualización diaria con GitHub Actions.
+
+Resultado del procesamiento del reporte del **15 de noviembre de 2026**:
+
+- **21.2 millones de personas** (16.8% de la población) viven en municipios en sequía (D1 a D4); 4.1 millones en sequía severa o peor.
+- **521 municipios** en sequía. Contra el 31 de octubre, 17 entraron y 126 salieron.
+- Tabasco tiene a 95% de su población en sequía y Quintana Roo a 81%. En Sonora, Puerto Peñasco suma 52 reportes seguidos en sequía (desde el 30 de septiembre de 2024).
+- El pico histórico de la serie es abril de 2011, con 88.6% de la población en sequía.
+- Validación: 0 celdas rechazadas y las 2,478 claves coinciden con INEGI.
+
+Pronóstico, evaluado en los últimos ~2 años (48 reportes por horizonte, 118,944 pronósticos):
+
+| Horizonte | Modelo elegido en validación | RPS vs persistencia | RPS vs climatología | Acierto de la categoría |
+|---|---|---|---|---|
+| ~1 mes | Markov + tendencia + temporada | 18% mejor | 65% mejor | 82% (persistencia: 82%) |
+| ~3 meses | Markov + tendencia + temporada | 23% mejor | 40% mejor | 74% (persistencia: 72%) |
+
+A un mes, el modelo acierta la categoría igual que «todo sigue igual». Su ventaja está en dar probabilidades bien calibradas: dice cuándo un cambio es probable en lugar de apostar todo a una sola categoría.
+
+## Fuentes
+
+| Fuente | Qué aporta | Acceso |
+|---|---|---|
+| [Monitor de Sequía de México](https://smn.conagua.gob.mx/es/climatologia/monitor-de-sequia/monitor-de-sequia-en-mexico) (SMN-CONAGUA) | `MunicipiosSequia.xlsx`: categoría por municipio y fecha desde 2003 (quincenal desde 2014) | Descarga directa |
+| INEGI, servicio del Catálogo Único de Claves Geoestadísticas | Límites municipales (Marco Geoestadístico, dic. 2025) y población (Censo 2020) | `gaia.inegi.org.mx/wscatgeo/v2/geo/mgem/{entidad}` |
+
+**Presas: pendiente.** El almacenamiento diario de presas de CONAGUA (SINA y SIH) está detrás de un firewall antibots que responde 403 a clientes automáticos, y no encontré una copia oficial descargable. No se intentó saltar el bloqueo. Ver [docs/DISENO.md](docs/DISENO.md#presas).
+
+## Cómo funciona
+
+```
+descargar ──> validar ──> cruzar con INEGI ──> KPIs (DuckDB = pandas) ──> pronóstico (validación → prueba) ──> sitio estático
+```
+
+- **Validación con motivos.** Cada fila o celda rechazada queda en `rechazos.csv` con su motivo: clave inconsistente o duplicada, o categoría desconocida. Si se rechaza más de 1% de las celdas, el proceso se detiene, porque probablemente el archivo cambió de formato. Las reglas están en [docs/DISENO.md](docs/DISENO.md#validacion).
+- **KPIs verificados.** Las agregaciones se calculan en SQL con DuckDB (`src/alerta_agua/sql/`) y otra vez en pandas. Si no coinciden, el proceso se detiene.
+- **Pronóstico honesto.** Hay cinco cadenas de Markov candidatas, de la más simple a la más detallada. Se elige una en una ventana de validación (2022-2024) y se prueba en otra posterior (2024-2026) contra persistencia y climatología, entrenando siempre solo con lo que se sabía en cada fecha. Una prueba automática verifica que no haya fuga de información.
+- **Página sin servidor.** HTML, CSS y JS sin paso de build; Leaflet desde CDN con SRI. Incluye mapa con línea de tiempo animable, capas de probabilidad, búsqueda, geolocalización y enlaces directos (`#m=26048`). Tiene modo oscuro y una paleta validada para daltonismo.
+
+## Uso local
+
+Requiere Python 3.11 o 3.12.
+
+```bash
+python -m venv .venv
+. .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+
+python -m alerta_agua descargar  # ~2 MB del SMN + ~100 MB de INEGI (solo la primera vez)
+python -m alerta_agua procesar   # ~30 s; escribe salida/sitio/
+python -m http.server -d salida/sitio 8000
+pytest
+```
+
+## Estructura
+
+```
+src/alerta_agua/
+  descarga.py     SMN e INEGI, con detección de páginas de bloqueo
+  sequia.py       lectura y validación del xlsx
+  geo.py          población, cruce de claves, simplificación de polígonos
+  kpis.py, sql/   indicadores (DuckDB + verificación en pandas), cambios y rachas
+  pronostico.py   cadenas de Markov, referencias, métricas, validación y prueba
+  sitio.py        JSON/CSV para la página
+web/              página estática (index.html, estilo.css, app.js)
+tests/            pytest con datos sintéticos (sin red)
+docs/DISENO.md    decisiones, reglas de validación, modelo y limitaciones
+```
+
+## Despliegue
+
+`actualizar.yml` corre cada día a las 09:00 (hora de la Ciudad de México), en cada cambio a `src/` o `web/`, y a mano desde la pestaña Actions. Descarga, procesa y publica en GitHub Pages; para un fork, activa *Settings → Pages → Source: GitHub Actions*. Si el SMN responde con una página de error, el paso falla con un mensaje claro y el sitio anterior sigue publicado.
+
+GitHub desactiva los workflows programados después de 60 días sin actividad en el repositorio; se reactivan desde la pestaña Actions.
+
+## Limitaciones
+
+- A un municipio se le asigna una sola categoría aunque la sequía cubra solo parte de su territorio.
+- La población es la del Censo 2020 para todos los años. Los 9 municipios creados después del censo no tienen población propia (sus habitantes siguen contados en el municipio de origen), así que el total nacional cuadra pero el reparto entre ellos no.
+- Sequía meteorológica no es lo mismo que falta de agua en la llave: el abasto depende también de presas, acuíferos e infraestructura.
+- El pronóstico usa solo la historia de la sequía, no pronósticos de lluvia. Es una probabilidad, no un aviso oficial.
+- El SMN puede corregir reportes pasados; el sitio siempre refleja el archivo más reciente.
+
+## Licencia
+
+MIT. Los datos pertenecen a sus fuentes (SMN-CONAGUA e INEGI). Este proyecto es independiente y no está afiliado a esas instituciones.

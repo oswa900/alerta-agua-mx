@@ -1,0 +1,558 @@
+// Alerta de Agua MX: página estática. Lee los JSON de datos/ y dibuja mapa, panel, serie y tablas.
+const L = window.L;
+
+// ---------- Formato ----------
+const numero = new Intl.NumberFormat("es-MX");
+const formatoFecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const aTiempo = (iso) => Date.parse(`${iso}T00:00:00Z`);
+const fecha = (iso) => formatoFecha.format(new Date(aTiempo(iso)));
+const porcentaje = (x, d = 1) => `${x.toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
+const personas = (n) =>
+  n >= 1e6 ? `${(n / 1e6).toLocaleString("es-MX", { maximumFractionDigits: 1 })} millones` : numero.format(n);
+const escapar = (s) =>
+  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const $ = (id) => document.getElementById(id);
+
+// ---------- Colores (tokens CSS, se releen si cambia el modo claro/oscuro) ----------
+let color;
+function leerColores() {
+  const s = getComputedStyle(document.documentElement);
+  const v = (n) => s.getPropertyValue(n).trim();
+  color = {
+    cat: [0, 1, 2, 3, 4, 5].map((i) => v(`--cat-${i}`)),
+    prob: [0, 1, 2, 3, 4].map((i) => v(`--prob-${i}`)),
+    sinDato: v("--sin-dato"),
+    superficie: v("--superficie"),
+    texto: v("--texto"),
+    reticula: v("--reticula"),
+    eje: v("--eje"),
+  };
+}
+const muestra = (c) => `<i class="muestra" style="background:${c}"></i>`;
+
+// ---------- Tooltip compartido (series, franja) ----------
+const tip = $("tooltip");
+function mostrarTip(html, x, y) {
+  tip.innerHTML = html;
+  tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let izq = x + 14;
+  let arr = y + 14;
+  if (izq + r.width > innerWidth - 8) izq = x - r.width - 14;
+  if (arr + r.height > innerHeight - 8) arr = y - r.height - 14;
+  tip.style.left = `${izq}px`;
+  tip.style.top = `${arr}px`;
+}
+const ocultarTip = () => (tip.hidden = true);
+
+// ---------- Datos ----------
+async function cargar(ruta) {
+  const r = await fetch(ruta);
+  if (!r.ok) throw new Error(`${ruta}: HTTP ${r.status}`);
+  return r.json();
+}
+
+let geo, mun, res, pron;
+try {
+  [geo, mun, res, pron] = await Promise.all(
+    ["datos/mapa.geojson", "datos/municipios.json", "datos/resumen.json", "datos/pronostico.json"].map(cargar),
+  );
+} catch (error) {
+  $("meta").textContent = `No se pudieron cargar los datos (${error.message}).`;
+  throw error;
+}
+
+leerColores();
+const CATS = res.categorias;
+const NOMBRES = res.nombres_categoria;
+const FECHAS = mun.fechas;
+const ULTIMO = FECHAS.length - 1;
+const UMBRAL = 2; // D1: a partir de aquí es sequía
+const porId = new Map(mun.municipios.map((m) => [m.id, m]));
+const publicados = pron.horizontes.filter((h) => h.publicado);
+const estado = { t: ULTIMO, capa: "observado", seleccionado: null, animacion: null };
+
+const etiquetaCat = (c) => (c === 0 ? "Sin sequía" : `${CATS[c]} · ${NOMBRES[c]}`);
+const categoriaEn = (m, t) => (m.h[t] === "-" ? null : Number(m.h[t]));
+const horizonte = () => publicados.find((h) => `h${h.horizonte}` === estado.capa);
+function probSequia(m, h) {
+  const p = h?.probabilidades[m.id];
+  return p ? p.slice(UMBRAL).reduce((a, b) => a + b, 0) : null;
+}
+const binProb = (p) => Math.min(4, Math.floor(p * 5));
+
+// ---------- Encabezado y KPIs ----------
+function pintarEncabezado() {
+  const n = res.nacional;
+  const c = res.cambios;
+  const generado = new Date(res.generado_utc).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  $("meta").textContent = `Último reporte del SMN: ${fecha(res.ultima_fecha)} · Datos procesados: ${generado}`;
+  $("kpi-pob").textContent = personas(n.poblacion_sequia);
+  $("kpi-pob-nota").textContent = `${porcentaje((100 * n.poblacion_sequia) / n.poblacion)} de la población (D1–D4)`;
+  $("kpi-mun").textContent = numero.format(n.municipios_sequia);
+  $("kpi-mun-nota").textContent = `de ${numero.format(n.municipios)} municipios`;
+  $("kpi-sev").textContent = personas(n.poblacion_severa);
+  $("kpi-sev-nota").textContent = `${numero.format(n.municipios_severa)} municipios`;
+  if (c && c.fecha_anterior) {
+    $("kpi-cambio").textContent = `${numero.format(c.entraron_a_sequia)} entraron`;
+    $("kpi-cambio-nota").textContent =
+      `${numero.format(c.salieron_de_sequia)} salieron de sequía desde el ${fecha(c.fecha_anterior)}; ` +
+      `${numero.format(c.empeoraron)} empeoraron y ${numero.format(c.mejoraron)} mejoraron de categoría`;
+  }
+}
+
+// ---------- Mapa ----------
+const mapa = L.map("mapa", { preferCanvas: true, zoomSnap: 0.25, minZoom: 4, maxZoom: 11 });
+mapa.attributionControl.setPrefix(false).addAttribution("Sequía: SMN-CONAGUA · Límites: INEGI");
+const capasPorId = new Map();
+
+function relleno(m) {
+  if (estado.capa === "observado") {
+    const c = categoriaEn(m, estado.t);
+    return c === null ? color.sinDato : color.cat[c];
+  }
+  const p = probSequia(m, horizonte());
+  return p === null ? color.sinDato : color.prob[binProb(p)];
+}
+
+function estilo(f) {
+  const m = porId.get(f.properties.id);
+  const sel = f.properties.id === estado.seleccionado;
+  return {
+    fillColor: m ? relleno(m) : color.sinDato,
+    fillOpacity: 1,
+    color: sel ? color.texto : color.superficie,
+    weight: sel ? 2.5 : 0.4,
+  };
+}
+
+function contenidoTooltip(id) {
+  const m = porId.get(id);
+  if (!m) return "";
+  let linea;
+  if (estado.capa === "observado") {
+    const c = categoriaEn(m, estado.t);
+    linea = c === null ? "Sin dato válido" : `${muestra(color.cat[c])} ${etiquetaCat(c)}`;
+    linea += `<br><span style="color:var(--texto-2)">${fecha(FECHAS[estado.t])}</span>`;
+  } else {
+    const h = horizonte();
+    const p = probSequia(m, h);
+    linea = p === null ? "Sin pronóstico" : `Probabilidad de sequía al ${fecha(h.fecha_objetivo)}: <b>${Math.round(p * 100)}%</b>`;
+  }
+  return `<strong>${escapar(m.n)}</strong><span style="color:var(--texto-2)">${escapar(m.e)}</span><br>${linea}`;
+}
+
+const capa = L.geoJSON(geo, {
+  style: estilo,
+  onEachFeature(f, l) {
+    const id = f.properties.id;
+    capasPorId.set(id, l);
+    l.bindTooltip(() => contenidoTooltip(id), { sticky: true, direction: "top", offset: [0, -10] });
+    l.on({
+      mouseover: (e) => {
+        e.target.setStyle({ weight: 2, color: color.texto });
+        e.target.bringToFront();
+      },
+      mouseout: (e) => {
+        capa.resetStyle(e.target);
+        if (estado.seleccionado) capasPorId.get(estado.seleccionado)?.bringToFront();
+      },
+      click: () => seleccionar(id),
+    });
+  },
+}).addTo(mapa);
+mapa.fitBounds(capa.getBounds(), { padding: [8, 8] });
+
+function pintarLeyenda() {
+  let html;
+  if (estado.capa === "observado") {
+    html = [0, 1, 2, 3, 4, 5].map((c) => `<span>${muestra(color.cat[c])}${etiquetaCat(c)}</span>`).join("");
+  } else {
+    const rangos = ["0–20%", "20–40%", "40–60%", "60–80%", "80–100%"];
+    html =
+      `<span><b>Probabilidad de sequía (D1–D4) al ${fecha(horizonte().fecha_objetivo)}:</b></span>` +
+      rangos.map((r, i) => `<span>${muestra(color.prob[i])}${r}</span>`).join("") +
+      `<span>${muestra(color.sinDato)}Sin pronóstico</span>`;
+  }
+  $("leyenda").innerHTML = html;
+}
+
+// Capas: observado + un botón por horizonte publicado
+for (const h of publicados) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.capa = `h${h.horizonte}`;
+  b.setAttribute("aria-pressed", "false");
+  b.textContent = `Probabilidad a ${h.etiqueta}`;
+  $("capas").append(b);
+}
+$("capas").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  estado.capa = b.dataset.capa;
+  for (const x of $("capas").querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b));
+  $("tiempo").hidden = estado.capa !== "observado";
+  detener();
+  if (estado.capa !== "observado") ponerFecha(ULTIMO);
+  capa.setStyle(estilo);
+  pintarLeyenda();
+});
+
+// Línea de tiempo
+const deslizador = $("deslizador");
+deslizador.max = ULTIMO;
+deslizador.value = ULTIMO;
+function ponerFecha(t) {
+  estado.t = t;
+  deslizador.value = t;
+  $("fecha-mapa").textContent = fecha(FECHAS[t]);
+  capa.setStyle(estilo);
+}
+function detener() {
+  clearInterval(estado.animacion);
+  estado.animacion = null;
+  $("reproducir").textContent = "▶";
+  $("reproducir").setAttribute("aria-label", "Reproducir la historia");
+}
+deslizador.addEventListener("input", () => ponerFecha(Number(deslizador.value)));
+$("reproducir").addEventListener("click", () => {
+  if (estado.animacion) return detener();
+  if (estado.t >= ULTIMO) ponerFecha(0);
+  $("reproducir").textContent = "❚❚";
+  $("reproducir").setAttribute("aria-label", "Pausar");
+  estado.animacion = setInterval(() => (estado.t >= ULTIMO ? detener() : ponerFecha(estado.t + 1)), 90);
+});
+
+// ---------- Panel de detalle ----------
+function racha(m) {
+  let n = 0;
+  for (let t = ULTIMO; t >= 0 && m.h[t] !== "-" && Number(m.h[t]) >= UMBRAL; t--) n++;
+  return n;
+}
+
+function franja(m, ancho) {
+  const alto = 26;
+  const t0 = aTiempo(FECHAS[0]);
+  const t1 = aTiempo(FECHAS[ULTIMO]) + 15 * 864e5;
+  const x = (t) => ((t - t0) / (t1 - t0)) * ancho;
+  let rects = "";
+  for (let i = 0; i <= ULTIMO; i++) {
+    const a = x(aTiempo(FECHAS[i]));
+    const b = i < ULTIMO ? x(aTiempo(FECHAS[i + 1])) : ancho;
+    const c = categoriaEn(m, i);
+    rects += `<rect x="${a.toFixed(2)}" y="0" width="${Math.max(0.6, b - a).toFixed(2)}" height="${alto}" fill="${c === null ? color.sinDato : color.cat[c]}"/>`;
+  }
+  const primero = Number(FECHAS[0].slice(0, 4));
+  const ultimo = Number(FECHAS[ULTIMO].slice(0, 4));
+  let marcas = "";
+  for (let a = Math.ceil(primero / 5) * 5; a <= ultimo; a += 5) {
+    const px = x(Date.UTC(a, 0, 1));
+    marcas += `<line x1="${px}" x2="${px}" y1="${alto}" y2="${alto + 4}" stroke="${color.eje}"/><text x="${px}" y="${alto + 15}" text-anchor="middle">${a}</text>`;
+  }
+  return `<svg class="franja" width="${ancho}" height="46" role="img" aria-label="Historia de sequía de ${escapar(m.n)} desde ${primero}">${rects}${marcas}</svg>`;
+}
+
+function indiceEnX(px, ancho) {
+  const t0 = aTiempo(FECHAS[0]);
+  const t1 = aTiempo(FECHAS[ULTIMO]) + 15 * 864e5;
+  const t = t0 + (px / ancho) * (t1 - t0);
+  let lo = 0;
+  let hi = ULTIMO;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (aTiempo(FECHAS[mid]) <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+function pintarDetalle(m) {
+  const c = categoriaEn(m, ULTIMO);
+  const r = racha(m);
+  const validos = [...m.h].filter((x) => x !== "-");
+  const enSequia = validos.filter((x) => Number(x) >= UMBRAL).length;
+  let situacion;
+  if (r > 0) {
+    situacion = `En sequía desde el <strong>${fecha(FECHAS[ULTIMO - r + 1])}</strong> (${r} reportes seguidos).`;
+  } else {
+    let t = ULTIMO;
+    while (t >= 0 && !(m.h[t] !== "-" && Number(m.h[t]) >= UMBRAL)) t--;
+    situacion = t >= 0 ? `Última vez en sequía: <strong>${fecha(FECHAS[t])}</strong>.` : "No ha estado en sequía desde 2003.";
+  }
+  const pronosticos = publicados
+    .map((h) => {
+      const p = h.probabilidades[m.id];
+      if (!p) return "";
+      const total = p.slice(UMBRAL).reduce((a, b) => a + b, 0);
+      const segmentos = p
+        .map((v, i) => (v >= 0.005 ? `<span style="width:${(v * 100).toFixed(1)}%;background:${color.cat[i]}" title="${etiquetaCat(i)}: ${Math.round(v * 100)}%"></span>` : ""))
+        .join("");
+      return `<div class="barra-prob" role="img" aria-label="Probabilidad por categoría">${segmentos}</div>
+        <p class="prob-texto">Al ${fecha(h.fecha_objetivo)} (${h.etiqueta}): <strong>${Math.round(total * 100)}%</strong> de probabilidad de sequía (D1–D4)</p>`;
+    })
+    .join("");
+  const pob = m.p === null ? "sin población propia en el Censo 2020" : `${numero.format(m.p)} habitantes (Censo 2020)`;
+
+  $("detalle").innerHTML = `
+    <h3 class="detalle-nombre">${escapar(m.n)}</h3>
+    <p class="detalle-sub">${escapar(m.e)} · Cuenca ${escapar(m.o)}<br>${pob}</p>
+    <p class="insignia">${muestra(c === null ? color.sinDato : color.cat[c])}${c === null ? "Sin dato válido" : etiquetaCat(c)}</p>
+    <p class="dato">${situacion}</p>
+    <p class="dato">En sequía en <strong>${porcentaje((100 * enSequia) / Math.max(1, validos.length), 0)}</strong> de los reportes desde 2003.</p>
+    <h3>Historia, ${FECHAS[0].slice(0, 4)}–${FECHAS[ULTIMO].slice(0, 4)}</h3>
+    <div id="franja"></div>
+    ${pronosticos ? `<h3>Pronóstico</h3>${pronosticos}` : ""}`;
+  const contenedor = $("franja");
+  const ancho = Math.max(220, contenedor.clientWidth);
+  contenedor.innerHTML = franja(m, ancho);
+  const svg = contenedor.querySelector("svg");
+  svg.addEventListener("mousemove", (e) => {
+    const i = indiceEnX(e.offsetX, ancho);
+    const ci = categoriaEn(m, i);
+    mostrarTip(`<strong>${fecha(FECHAS[i])}</strong>${ci === null ? "Sin dato" : `${muestra(color.cat[ci])} ${etiquetaCat(ci)}`}`, e.clientX, e.clientY);
+  });
+  svg.addEventListener("mouseleave", ocultarTip);
+}
+
+function seleccionar(id, { volar = false } = {}) {
+  const m = porId.get(id);
+  if (!m) return;
+  estado.seleccionado = id;
+  capa.setStyle(estilo);
+  const l = capasPorId.get(id);
+  l?.bringToFront();
+  if (volar && l) mapa.flyToBounds(l.getBounds(), { maxZoom: 8, duration: 0.6 });
+  $("buscador").value = `${m.n}, ${m.e}`;
+  history.replaceState(null, "", `#m=${id}`);
+  pintarDetalle(m);
+}
+
+// Búsqueda por nombre
+const porEtiqueta = new Map();
+$("lista-municipios").innerHTML = mun.municipios
+  .map((m) => {
+    const etiqueta = `${m.n}, ${m.e}`;
+    porEtiqueta.set(etiqueta.toLowerCase(), m.id);
+    return `<option value="${escapar(etiqueta)}"></option>`;
+  })
+  .join("");
+function buscar() {
+  const q = $("buscador").value.trim().toLowerCase();
+  if (!q) return;
+  let id = porEtiqueta.get(q);
+  if (!id) for (const [k, v] of porEtiqueta) if (k.startsWith(q)) { id = v; break; }
+  if (id) seleccionar(id, { volar: true });
+}
+$("buscador").addEventListener("change", buscar);
+$("buscador").addEventListener("keydown", (e) => e.key === "Enter" && buscar());
+
+// Mi ubicación: punto en polígono sobre la geometría simplificada
+function enAnillo(anillo, x, y) {
+  let dentro = false;
+  for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+    const [xi, yi] = anillo[i];
+    const [xj, yj] = anillo[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) dentro = !dentro;
+  }
+  return dentro;
+}
+function municipioEn(lng, lat) {
+  for (const f of geo.features) {
+    const g = f.geometry;
+    const poligonos = g.type === "Polygon" ? [g.coordinates] : g.coordinates;
+    if (poligonos.some((p) => enAnillo(p[0], lng, lat) && !p.slice(1).some((h) => enAnillo(h, lng, lat)))) return f.properties.id;
+  }
+  return null;
+}
+$("ubicacion").addEventListener("click", () => {
+  const aviso = $("aviso-ubicacion");
+  const decir = (t) => ((aviso.hidden = false), (aviso.textContent = t));
+  if (!navigator.geolocation) return decir("Tu navegador no permite obtener la ubicación.");
+  decir("Buscando tu ubicación…");
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => {
+      const id = municipioEn(coords.longitude, coords.latitude);
+      if (!id) return decir("Tu ubicación no está dentro de un municipio de México.");
+      aviso.hidden = true;
+      seleccionar(id, { volar: true });
+    },
+    () => decir("No se pudo obtener la ubicación (permiso denegado o sin señal)."),
+    { enableHighAccuracy: false, timeout: 10000 },
+  );
+});
+
+// ---------- Serie nacional: área apilada de % de población por categoría ----------
+const CAPAS_SERIE = [5, 4, 3, 2, 1]; // de abajo hacia arriba: lo más grave en la base
+function pintarLeyendaSerie() {
+  $("leyenda-serie").innerHTML = [...CAPAS_SERIE].reverse().map((c) => `<span>${muestra(color.cat[c])}${etiquetaCat(c)}</span>`).join("");
+}
+
+function pintarSerie() {
+  const cont = $("grafica");
+  const W = cont.clientWidth;
+  const H = cont.clientHeight;
+  const m = { l: 44, r: 12, t: 12, b: 26 };
+  const s = res.serie;
+  const tiempos = s.fechas.map(aTiempo);
+  const n = tiempos.length;
+  const base = new Array(n).fill(0);
+  const bandas = CAPAS_SERIE.map((c) => {
+    const y0 = base.slice();
+    for (let i = 0; i < n; i++) base[i] += s.pct_poblacion[c][i];
+    return { c, y0, y1: base.slice() };
+  });
+  const maxY = Math.min(100, Math.ceil(Math.max(...base) / 10) * 10 || 10);
+  const paso = maxY > 50 ? 20 : 10;
+  const x = (t) => m.l + ((t - tiempos[0]) / (tiempos[n - 1] - tiempos[0])) * (W - m.l - m.r);
+  const y = (v) => H - m.b - (v / maxY) * (H - m.t - m.b);
+
+  let svg = "";
+  for (let v = 0; v <= maxY; v += paso) {
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? color.eje : color.reticula}"/>`;
+    svg += `<text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
+  }
+  const a0 = new Date(tiempos[0]).getUTCFullYear();
+  const a1 = new Date(tiempos[n - 1]).getUTCFullYear();
+  const cadaAnios = Math.max(1, Math.ceil((a1 - a0) / Math.max(1, Math.floor((W - m.l - m.r) / 70))));
+  for (let a = a0 + 1; a <= a1; a += cadaAnios) {
+    const px = x(Date.UTC(a, 0, 1));
+    svg += `<text x="${px}" y="${H - 6}" text-anchor="middle">${a}</text>`;
+  }
+  for (const b of bandas) {
+    let d = `M${x(tiempos[0])},${y(b.y1[0])}`;
+    for (let i = 1; i < n; i++) d += `L${x(tiempos[i]).toFixed(1)},${y(b.y1[i]).toFixed(1)}`;
+    for (let i = n - 1; i >= 0; i--) d += `L${x(tiempos[i]).toFixed(1)},${y(b.y0[i]).toFixed(1)}`;
+    svg += `<path d="${d}Z" fill="${color.cat[b.c]}" stroke="${color.superficie}" stroke-width="0.5"/>`;
+  }
+  svg += `<line id="cruz" y1="${m.t}" y2="${H - m.b}" stroke="${color.texto}" stroke-width="1" visibility="hidden"/>`;
+  svg += `<rect id="zona" x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent"/>`;
+  cont.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Porcentaje de la población en cada categoría de sequía, ${a0} a ${a1}">${svg}</svg>`;
+
+  const cruz = cont.querySelector("#cruz");
+  const zona = cont.querySelector("#zona");
+  zona.addEventListener("mousemove", (e) => {
+    const t = tiempos[0] + ((e.offsetX - m.l) / (W - m.l - m.r)) * (tiempos[n - 1] - tiempos[0]);
+    let i = 0;
+    while (i < n - 1 && Math.abs(tiempos[i + 1] - t) < Math.abs(tiempos[i] - t)) i++;
+    const px = x(tiempos[i]);
+    cruz.setAttribute("x1", px);
+    cruz.setAttribute("x2", px);
+    cruz.setAttribute("visibility", "visible");
+    const enSequia = [2, 3, 4, 5].reduce((a, c) => a + s.pct_poblacion[c][i], 0);
+    const filas = [1, 2, 3, 4, 5]
+      .map((c) => `<div class="fila"><span>${muestra(color.cat[c])}${CATS[c]}</span><span>${porcentaje(s.pct_poblacion[c][i])}</span></div>`)
+      .join("");
+    mostrarTip(`<strong>${fecha(s.fechas[i])}</strong><div class="fila"><span>En sequía (D1–D4)</span><b>${porcentaje(enSequia)}</b></div>${filas}`, e.clientX, e.clientY);
+  });
+  zona.addEventListener("mouseleave", () => {
+    cruz.setAttribute("visibility", "hidden");
+    ocultarTip();
+  });
+}
+
+function pintarTablaSerie() {
+  const s = res.serie;
+  const desde = Math.max(0, s.fechas.length - 24);
+  let html = `<thead><tr><th>Fecha</th>${[1, 2, 3, 4, 5].map((c) => `<th class="num">${CATS[c]}</th>`).join("")}<th class="num">En sequía (D1–D4)</th></tr></thead><tbody>`;
+  for (let i = s.fechas.length - 1; i >= desde; i--) {
+    const total = [2, 3, 4, 5].reduce((a, c) => a + s.pct_poblacion[c][i], 0);
+    html += `<tr><td>${fecha(s.fechas[i])}</td>${[1, 2, 3, 4, 5].map((c) => `<td class="num">${porcentaje(s.pct_poblacion[c][i])}</td>`).join("")}<td class="num"><b>${porcentaje(total)}</b></td></tr>`;
+  }
+  $("tabla-serie").innerHTML = `${html}</tbody>`;
+}
+
+// ---------- Tablas ----------
+function pintarTablas() {
+  const maxPct = Math.max(1, ...res.entidades.map((e) => e.pct_sequia ?? 0));
+  $("tabla-entidades").innerHTML =
+    `<thead><tr><th>Entidad</th><th class="num">Personas en sequía</th><th class="num">% de la población</th><th class="num">Municipios en sequía</th><th>Peor categoría</th></tr></thead><tbody>` +
+    res.entidades
+      .map(
+        (e) => `<tr><td>${escapar(e.nombre)}</td><td class="num">${numero.format(e.poblacion_sequia)}</td>
+        <td class="num"><span class="barra-celda"><i style="width:${(60 * (e.pct_sequia ?? 0)) / maxPct}px"></i>${e.pct_sequia === null ? "–" : porcentaje(e.pct_sequia)}</span></td>
+        <td class="num">${numero.format(e.municipios_sequia)} de ${numero.format(e.municipios)}</td>
+        <td><span class="insignia" style="font-weight:400;font-size:14px">${muestra(color.cat[e.categoria_max])}${CATS[e.categoria_max]}</span></td></tr>`,
+      )
+      .join("") +
+    "</tbody>";
+
+  $("tabla-rachas").innerHTML =
+    `<thead><tr><th>Municipio</th><th>En sequía desde</th><th class="num">Reportes seguidos</th><th>Hoy</th></tr></thead><tbody>` +
+    (res.rachas.length
+      ? res.rachas
+          .map(
+            (r) => `<tr class="clicable" data-id="${r.id}" tabindex="0"><td>${escapar(r.nombre)}<br><span style="color:var(--texto-2);font-size:13px">${escapar(r.entidad)}</span></td>
+          <td>${fecha(r.desde)}</td><td class="num">${numero.format(r.reportes)}</td>
+          <td><span class="insignia" style="font-weight:400;font-size:14px">${muestra(color.cat[r.categoria])}${CATS[r.categoria]}</span></td></tr>`,
+          )
+          .join("")
+      : `<tr><td colspan="4">Ningún municipio está en sequía en el último reporte.</td></tr>`) +
+    "</tbody>";
+}
+function irAMunicipio(e) {
+  const fila = e.target.closest("tr[data-id]");
+  if (!fila || (e.type === "keydown" && e.key !== "Enter")) return;
+  $("mapa").scrollIntoView({ behavior: "smooth", block: "center" });
+  seleccionar(fila.dataset.id, { volar: true });
+}
+$("tabla-rachas").addEventListener("click", irAMunicipio);
+$("tabla-rachas").addEventListener("keydown", irAMunicipio);
+
+// ---------- Evaluación del pronóstico ----------
+function pintarEvaluacion() {
+  const fmt3 = (v) => v.toLocaleString("es-MX", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  const nombreRef = { persistencia: "Persistencia", climatologia: "Climatología" };
+  $("evaluacion").innerHTML = pron.horizontes
+    .map((h) => {
+      const e = h.evaluacion;
+      if (!e.suficiente) return `<article class="tarjeta"><h3>A ${h.etiqueta}</h3><p>${escapar(e.motivo)}</p></article>`;
+      const p = e.prueba;
+      const filas = [["Modelo elegido", p.modelo], ...Object.entries(p.referencias).map(([k, v]) => [nombreRef[k] ?? k, v])]
+        .map(([n, v]) => `<tr><td>${n}</td><td class="num">${fmt3(v.rps)}</td><td class="num">${fmt3(v.brier_sequia)}</td><td class="num">${porcentaje(100 * v.acierto, 0)}</td></tr>`)
+        .join("");
+      const mejora = Object.entries(e.habilidad_rps)
+        .map(([k, v]) => `${v > 0 ? "mejor" : "peor"} que ${(nombreRef[k] ?? k).toLowerCase()} en ${porcentaje(Math.abs(100 * v), 0)}`)
+        .join(" y ");
+      const candidatos = Object.entries(e.validacion.rps)
+        .sort((a, b) => a[1] - b[1])
+        .map(([n, v]) => `<tr><td>${n === e.elegido ? `<b>${escapar(n)}</b>` : escapar(n)}</td><td class="num">${fmt3(v)}</td></tr>`)
+        .join("");
+      return `<article class="tarjeta">
+        <h3>A ${h.etiqueta}</h3>
+        <span class="estado">${h.publicado ? `✓ Publicado · objetivo ${fecha(h.fecha_objetivo)}` : "✕ No publicado"}</span>
+        <p>Modelo: Markov ${escapar(e.elegido)}. En la prueba (${p.origenes} reportes, ${fecha(p.desde)} a ${fecha(p.hasta)}; ${numero.format(p.casos)} pronósticos) fue ${mejora}.</p>
+        <div class="tabla-desplazable"><table><thead><tr><th></th><th class="num">RPS</th><th class="num">Brier sequía</th><th class="num">Acierto</th></tr></thead><tbody>${filas}</tbody></table></div>
+        <details class="como-tabla"><summary>Candidatos comparados en validación (${fecha(e.validacion.desde)} a ${fecha(e.validacion.hasta)})</summary>
+          <table><thead><tr><th>Candidato</th><th class="num">RPS</th></tr></thead><tbody>${candidatos}</tbody></table></details>
+      </article>`;
+    })
+    .join("");
+}
+
+// ---------- Arranque ----------
+function pintarTodo() {
+  capa.setStyle(estilo);
+  pintarLeyenda();
+  pintarLeyendaSerie();
+  pintarSerie();
+  pintarTablas();
+  if (estado.seleccionado) pintarDetalle(porId.get(estado.seleccionado));
+}
+pintarEncabezado();
+ponerFecha(ULTIMO);
+pintarTablaSerie();
+pintarEvaluacion();
+pintarTodo();
+
+const inicial = new URLSearchParams(location.hash.slice(1)).get("m");
+if (inicial && porId.has(inicial)) seleccionar(inicial, { volar: true });
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  leerColores();
+  pintarTodo();
+});
+let espera;
+new ResizeObserver(() => {
+  clearTimeout(espera);
+  espera = setTimeout(pintarSerie, 120);
+}).observe($("grafica"));
