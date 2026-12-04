@@ -106,5 +106,15 @@ Advertencia honesta: la lista de candidatos se definió después de ver ese prim
 - Sin build: `index.html`, `estilo.css` y `app.js` (módulo ES). Leaflet 1.9.4 desde unpkg con SRI.
 - El mapa no usa teselas de fondo: solo los municipios, con el renderer canvas de Leaflet.
 - Datos: `municipios.json` guarda la historia de cada municipio como texto de un carácter por reporte (`"0012345…"`, `-` si se rechazó). Son 1.3 MB (190 KB comprimido) para toda la historia, y permiten mover la línea de tiempo sin volver a descargar nada.
-- Colores: las categorías usan una rampa naranja de un solo tono y la probabilidad una violeta, ambas validadas como rampas ordinales en modo claro y oscuro (diferencia de luminosidad entre pasos y contraste con el fondo). «Sin sequía» es gris neutro. Toda leyenda lleva texto, nunca solo color.
+- Colores: las categorías usan una rampa naranja de un solo tono y la probabilidad una azul, ambas validadas como rampas ordinales en modo claro y oscuro (diferencia de luminosidad entre pasos y contraste con el fondo). «Sin sequía» es gris neutro. Toda leyenda lleva texto, nunca solo color.
 - «Mi ubicación» busca el municipio con punto-en-polígono en el navegador; la ubicación no sale del equipo.
+
+### Identidad visual
+
+La primera versión de la portada se veía como cualquier tablero: una etiqueta naranja arriba, una pregunta como titular y una tira de cifras grandes. La rehice con estas reglas:
+
+- **El mapa es la portada.** Lo primero que se ve es México sobre el mar, coloreado por sequía, junto al buscador. Nada de cifras sueltas en tarjetas.
+- **El titular es el hallazgo del último reporte** («21.2 millones de personas viven en municipios con sequía») y se recalcula con cada actualización. El resto de los indicadores va en un párrafo, con las cifras clave en negritas.
+- **Colores de carta topográfica:** papel gris verdoso (`#f3f5f2`), tinta azul pizarra (`#17212b`), mar azul pálido (`#dce8ef`) y azul hidrográfico (`#1c5d99`) para lo que se puede tocar. El naranja queda reservado para los datos de sequía, así que nunca compite con un botón.
+- **Una sola familia tipográfica:** Archivo, que tiene eje de anchura. El titular va ancho y pesado (112 %, 800); las tablas usan la versión estrecha (85 %) para que quepan más columnas sin bajar el tamaño.
+- **Sin adornos de plantilla:** sin etiquetas en mayúsculas sobre los títulos, sin separadores de punto medio, sin líneas finas entre secciones ni tarjetas con sombra. La única animación es la de la línea de tiempo, que la persona inicia.
