@@ -36,6 +36,7 @@
       <a class="marca" href="#"><svg class="icono" aria-hidden="true"><use href="#i-gota"/></svg>Alerta de Agua MX</a>
       <ul class="barra-enlaces">
         <li><a href="#mapa-seccion">Mapa</a></li>
+        <li><a href="#t-alerta">Alerta</a></li>
         <li><a href="#t-serie">Historia</a></li>
         <li><a href="#t-entidades">Entidades</a></li>
         <li><a href="#t-pron">Pronóstico</a></li>
@@ -99,6 +100,15 @@
           <div id="detalle"><p class="vacio">Elige un municipio en el mapa o búscalo por nombre.</p></div>
         </aside>
       </div>
+    </section>
+
+    <section class="seccion" id="alerta" aria-labelledby="t-alerta" hidden>
+      <div class="seccion-cabeza">
+        <h2 id="t-alerta">Alerta temprana: dónde podría empezar una sequía</h2>
+        <p id="alerta-lead"></p>
+      </div>
+      <div class="segmentado" role="group" aria-label="Horizonte de la alerta" id="alerta-horizonte"></div>
+      <div class="tabla-desplazable"><table id="tabla-alerta"></table></div>
     </section>
 
     <section class="seccion" aria-labelledby="t-serie">

@@ -504,6 +504,57 @@ function irAMunicipio(e) {
 $("tabla-rachas").addEventListener("click", irAMunicipio);
 $("tabla-rachas").addEventListener("keydown", irAMunicipio);
 
+// ---------- Alerta temprana ----------
+// Municipios fuera de sequía hoy, ordenados por probabilidad de estar en sequía en el horizonte.
+let horizonteAlerta = publicados[0]?.horizonte;
+function pintarAlerta() {
+  if (!publicados.length) return;
+  $("alerta").hidden = false;
+  const h = publicados.find((x) => x.horizonte === horizonteAlerta);
+  const candidatos = [];
+  let esperadas = 0;
+  for (const m of mun.municipios) {
+    const c = categoriaEn(m, ULTIMO);
+    const p = probSequia(m, h);
+    if (c === null || c >= UMBRAL || p === null) continue;
+    esperadas += p * (m.p ?? 0);
+    candidatos.push({ m, c, p });
+  }
+  candidatos.sort((a, b) => b.p - a.p || (b.m.p ?? 0) - (a.m.p ?? 0));
+  const maximo = candidatos.length ? Math.round(candidatos[0].p * 100) : 0;
+  const esperadasTexto = personas(Math.round(esperadas / 1e4) * 1e4);
+  $("alerta-lead").textContent =
+    `Hoy ${numero.format(candidatos.length)} municipios no están en sequía. Para el ${fecha(h.fecha_objetivo)}, el más expuesto tiene ${maximo}% de probabilidad de entrar, ` +
+    `y en conjunto se esperan unas ${esperadasTexto}${esperadas >= 1e6 ? " de" : ""} personas más en sequía (probabilidad por habitantes). ` +
+    "El modelo agrupa por categoría, tendencia y temporada, así que muchos municipios comparten probabilidad; entre ellos se ordena por población.";
+  const otros = publicados.filter((x) => x !== h);
+  $("tabla-alerta").innerHTML =
+    `<thead><tr><th>Municipio</th><th>Hoy</th><th class="num">Habitantes</th><th class="num">Probabilidad a ${h.etiqueta}</th>${otros.map((o) => `<th class="num">A ${o.etiqueta}</th>`).join("")}</tr></thead><tbody>` +
+    candidatos
+      .slice(0, 15)
+      .map(({ m, c, p }) => {
+        const celda = (v) =>
+          v === null ? "–" : `<span class="prob-celda"><i style="width:${Math.round(v * 60)}px;background:${color.prob[binProb(v)]}"></i>${Math.round(v * 100)}%</span>`;
+        return `<tr class="clicable" data-id="${m.id}" tabindex="0"><td>${escapar(m.n)}<br><span class="sub">${escapar(m.e)}</span></td>
+          <td><span class="insignia" style="font-weight:400;font-size:15px">${muestra(color.cat[c])}${c === 0 ? "Sin sequía" : CATS[c]}</span></td>
+          <td class="num">${m.p === null ? "–" : numero.format(m.p)}</td><td class="num">${celda(p)}</td>
+          ${otros.map((o) => `<td class="num">${celda(probSequia(m, o))}</td>`).join("")}</tr>`;
+      })
+      .join("") +
+    "</tbody>";
+  $("alerta-horizonte").innerHTML = publicados
+    .map((x) => `<button type="button" data-h="${x.horizonte}" aria-pressed="${x === h}">A ${x.etiqueta}</button>`)
+    .join("");
+}
+$("alerta-horizonte").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  horizonteAlerta = Number(b.dataset.h);
+  pintarAlerta();
+});
+$("tabla-alerta").addEventListener("click", irAMunicipio);
+$("tabla-alerta").addEventListener("keydown", irAMunicipio);
+
 // ---------- Evaluación del pronóstico ----------
 function pintarEvaluacion() {
   const fmt3 = (v) => v.toLocaleString("es-MX", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
@@ -542,6 +593,7 @@ function pintarTodo() {
   pintarLeyendaSerie();
   pintarSerie();
   pintarTablas();
+  pintarAlerta();
   if (estado.seleccionado) pintarDetalle(porId.get(estado.seleccionado));
 }
 pintarEncabezado();
